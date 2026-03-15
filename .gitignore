@@ -1,0 +1,33 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+venv/
+env/
+.Python
+
+# Logs
+*.log
+
+# Data exports
+data/
+*.csv
+*.xlsx
+*.sql
+
+# Mobile (React Native / Flutter)
+node_modules/
+.expo/
+android/
+ios/
+build/
+*.apk
+*.ipa
+
+# OS Files
+.DS_Store
+Thumbs.db
