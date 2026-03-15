@@ -7,6 +7,18 @@ let globalData = [];
 let currentView = 'dashboard';
 let sortCol = 'total_30d_vol';
 let sortAsc = false;
+let watchlist = JSON.parse(localStorage.getItem('smk_watchlist') || '[]');
+
+window.toggleWatchlist = function(symbol) {
+    if(watchlist.includes(symbol)) {
+        watchlist = watchlist.filter(s => s !== symbol);
+    } else {
+        watchlist.push(symbol);
+    }
+    localStorage.setItem('smk_watchlist', JSON.stringify(watchlist));
+    if(currentView === 'dashboard') renderDashboard();
+    else renderDetailedTable();
+};
 
 // Charts
 let chartVol30Instance = null;
@@ -85,9 +97,16 @@ function switchView(view) {
         document.getElementById('view-generic').classList.remove('hidden');
         document.getElementById('view-generic').classList.add('active');
 
-        if (view === 'signals') ui.pageTitle.textContent = "Active Signals";
-        if (view === 'near-miss') ui.pageTitle.textContent = "Near Threshold Watchlist";
-        if (view === 'all-stocks') ui.pageTitle.textContent = "All Tracked Stocks";
+        const edu = document.getElementById('edu-banner');
+        if (view === 'signals') {
+            ui.pageTitle.textContent = "Active Signals";
+            edu.classList.remove('hidden');
+        } else {
+            edu.classList.add('hidden');
+            if (view === 'near-miss') ui.pageTitle.textContent = "Near Threshold Watchlist";
+            if (view === 'all-stocks') ui.pageTitle.textContent = "All Tracked Stocks";
+            if (view === 'watchlist') ui.pageTitle.textContent = "My Watchlist";
+        }
 
         renderDetailedTable();
     }
@@ -309,6 +328,8 @@ function renderDetailedTable() {
         filteredData = filteredData.filter(d => d.category === 'active');
     } else if (currentView === 'near-miss') {
         filteredData = filteredData.filter(d => d.category === 'near');
+    } else if (currentView === 'watchlist') {
+        filteredData = filteredData.filter(d => watchlist.includes(d.symbol));
     }
 
     const term = ui.searchInput.value.toUpperCase();
@@ -340,35 +361,46 @@ function createRowHTML(row, isDetailed, index = 0) {
     const delClass = row.del >= 2.0 ? 'val-high' : (row.del >= 1.0 ? 'val-med' : 'val-low');
     const volClass = row.vol >= 1.5 ? 'val-high' : (row.vol >= 1.0 ? 'val-med' : 'val-low');
     const trend = formatTrend(row.momentum_pct);
-    const delVolRatio = row.total_30d_vol > 0 ? (row.total_30d_deliv / row.total_30d_vol) * 100 : 0;
+    
+    let convHtml = `<div class="conviction-meter conv-low"><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i></div>`;
+    if(row.score >= 5.0) {
+        convHtml = `<div class="conviction-meter conv-high"><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i></div>`;
+    } else if(row.score >= 2.0) {
+        convHtml = `<div class="conviction-meter conv-med"><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i></div>`;
+    }
+
+    const isFav = watchlist.includes(row.symbol);
+    const starIcon = isFav ? 'ri-star-fill active' : 'ri-star-line';
+    const favHtml = `<i class="${starIcon} star-btn" onclick="toggleWatchlist('${row.symbol}')"></i>`;
 
     let badge = `<span class="badge badge-neutral">NEUTRAL</span>`;
     if (row.category === 'active') badge = `<span class="badge badge-active">ACTIVE SIGNAL</span>`;
     else if (row.category === 'near') badge = `<span class="badge badge-near">NEAR MISS</span>`;
     else if (row.category === 'vol') badge = `<span class="badge badge-vol">VOL STRONG</span>`;
 
-    let html = `<td>${index}</td>`;
+    let html = ``;
 
     if (isDetailed) {
         html += `
-            <td class="symbol-cell">${row.symbol}</td>
-            <td style="font-weight:600">${row.score.toFixed(3)}</td>
-            <td>${fmtVol(row.total_30d_vol)}</td>
-            <td class="${delClass}">${row.del.toFixed(2)}x</td>
-            <td class="${volClass}">${row.vol.toFixed(2)}x</td>
-            <td class="${trend.cls}">${trend.text}</td>
-            <td>${badge}</td>
+            <td data-label="Watch">${favHtml}</td>
+            <td data-label="Symbol" class="symbol-cell">${row.symbol}</td>
+            <td data-label="Conviction">${convHtml}</td>
+            <td data-label="30D Vol">${fmtVol(row.total_30d_vol)}</td>
+            <td data-label="Del Ratio" class="${delClass}">${row.del.toFixed(2)}x</td>
+            <td data-label="Vol Ratio" class="${volClass}">${row.vol.toFixed(2)}x</td>
+            <td data-label="Trend" class="${trend.cls}">${trend.text}</td>
+            <td data-label="Status">${badge}</td>
         `;
     } else {
-        // Dashboard columns (matches GS perfectly)
         html += `
-            <td class="symbol-cell">${row.symbol}</td>
-            <td style="font-weight:600">${fmtVol(row.total_30d_vol)}</td>
-            <td>${fmtVol(row.total_30d_deliv)}</td>
-            <td>${row.d0_vol.toLocaleString()}</td>
-            <td class="${trend.cls}">${trend.text}</td>
-            <td>${Math.round(delVolRatio)}%</td>
-            <td>${badge}</td>
+            <td data-label="Watch">${favHtml}</td>
+            <td data-label="Symbol" class="symbol-cell">${row.symbol}</td>
+            <td data-label="Conviction">${convHtml}</td>
+            <td data-label="30D Vol" style="font-weight:600">${fmtVol(row.total_30d_vol)}</td>
+            <td data-label="30D Del">${fmtVol(row.total_30d_deliv)}</td>
+            <td data-label="D0 Vol">${row.d0_vol.toLocaleString()}</td>
+            <td data-label="Trend" class="${trend.cls}">${trend.text}</td>
+            <td data-label="Signal">${badge}</td>
         `;
     }
 
