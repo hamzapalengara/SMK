@@ -1,22 +1,30 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SMK Screener | Institutional Accumulation Tracker</title>
-    <meta name="description" content="Advanced tracking of institutional accumulation and smart money flow using volume and delivery momentum on the NSE.">
-    
+    <meta name="description"
+        content="Advanced tracking of institutional accumulation and smart money flow using volume and delivery momentum on the NSE.">
+
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-    
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap"
+        rel="stylesheet">
+
     <!-- Icons -->
     <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
-    
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
     <!-- Styles -->
     <link rel="stylesheet" href="css/styles.css">
 </head>
+
 <body>
     <div class="app-container">
         <!-- Sidebar -->
@@ -25,7 +33,7 @@
                 <div class="logo-icon"><i class="ri-pulse-line"></i></div>
                 <div class="logo-text">SMK<span>Screener</span></div>
             </div>
-            
+
             <nav class="main-nav">
                 <a href="#" class="nav-item active" data-view="dashboard">
                     <i class="ri-dashboard-3-line"></i> Dashboard
@@ -40,7 +48,7 @@
                     <i class="ri-stock-line"></i> All Stocks
                 </a>
             </nav>
-            
+
             <div class="sidebar-footer">
                 <div class="status-indicator">
                     <div class="status-dot"></div>
@@ -61,12 +69,14 @@
                     <button class="btn btn-primary" id="refresh-btn">
                         <i class="ri-refresh-line"></i> Refresh
                     </button>
+                    <button class="btn btn-accent" id="dash-trigger-btn" style="display:none;">
+                    </button>
                 </div>
             </header>
 
             <!-- Dashboard View -->
             <div id="view-dashboard" class="view-section active">
-                
+
                 <!-- KPI Grid -->
                 <div class="kpi-grid">
                     <div class="kpi-card glass-panel">
@@ -76,7 +86,7 @@
                             <div class="kpi-value" id="kpi-total">--</div>
                         </div>
                     </div>
-                    
+
                     <div class="kpi-card glass-panel">
                         <div class="kpi-icon green kpi-pulse"><i class="ri-flashlight-fill"></i></div>
                         <div class="kpi-data">
@@ -84,7 +94,7 @@
                             <div class="kpi-value" id="kpi-active">--</div>
                         </div>
                     </div>
-                    
+
                     <div class="kpi-card glass-panel">
                         <div class="kpi-icon orange"><i class="ri-target-line"></i></div>
                         <div class="kpi-data">
@@ -94,38 +104,66 @@
                     </div>
 
                     <div class="kpi-card glass-panel">
-                        <div class="kpi-icon purple"><i class="ri-bar-chart-grouprd-line"></i></div>
+                        <div class="kpi-icon purple"><i class="ri-bar-chart-grouped-line"></i></div>
                         <div class="kpi-data">
-                            <h3>High Volume</h3>
+                            <h3>Vol Strong</h3>
                             <div class="kpi-value" id="kpi-vol">--</div>
                         </div>
                     </div>
                 </div>
 
+                <!-- Charts Row -->
+                <div class="charts-row mt-8">
+                    <div class="chart-container glass-panel">
+                        <div class="chart-header">
+                            <h3>Highest Volume Stocks (30-Day)</h3>
+                        </div>
+                        <canvas id="chartVol30"></canvas>
+                    </div>
+                    <div class="chart-container glass-panel">
+                        <div class="chart-header">
+                            <h3>Composite Signal Score (Del × Vol)</h3>
+                        </div>
+                        <canvas id="chartScore"></canvas>
+                    </div>
+                </div>
+
+                <div class="chart-container glass-panel mt-8 full-width-chart">
+                    <div class="chart-header">
+                        <h3>Volume Momentum (Change % vs Prior Day)</h3>
+                    </div>
+                    <canvas id="chartMomentum"></canvas>
+                </div>
+
                 <!-- Top Ranked Signals -->
                 <div class="section-header mt-8">
-                    <h2>Top Ranked Accumulation Signals</h2>
-                    <p>Ranked by Composite Score (Delivery Ratio × Volume Ratio)</p>
+                    <h2>Top Ranked Active Signals</h2>
+                    <p>Ranked by 30-Day Traded Volume</p>
                 </div>
 
                 <div class="glass-panel table-container">
                     <table class="data-table" id="dashboard-table">
                         <thead>
                             <tr>
+                                <th>#</th>
                                 <th>Symbol</th>
-                                <th>Score</th>
-                                <th>Del Ratio</th>
-                                <th>Vol Ratio</th>
-                                <th>Status</th>
+                                <th>30D Vol</th>
+                                <th>30D Del</th>
+                                <th>D0 Vol</th>
+                                <th>Trend</th>
+                                <th>Del / Vol</th>
+                                <th>Signal</th>
                             </tr>
                         </thead>
                         <tbody id="dashboard-table-body">
                             <!-- Populated by JS -->
-                            <tr><td colspan="5" class="text-center loading-text">Loading signals...</td></tr>
+                            <tr>
+                                <td colspan="8" class="text-center loading-text">Loading signals...</td>
+                            </tr>
                         </tbody>
                     </table>
                 </div>
-                
+
             </div>
 
             <!-- Generic Table View (used for other tabs) -->
@@ -141,11 +179,17 @@
                         <thead>
                             <tr>
                                 <th>#</th>
-                                <th class="sortable" data-sort="symbol">Symbol <i class="ri-arrow-up-down-line"></i></th>
+                                <th class="sortable" data-sort="symbol">Symbol <i class="ri-arrow-up-down-line"></i>
+                                </th>
                                 <th class="sortable" data-sort="score">Score <i class="ri-arrow-down-line"></i></th>
-                                <th class="sortable" data-sort="del">Del Ratio <i class="ri-arrow-up-down-line"></i></th>
-                                <th class="sortable" data-sort="vol">Vol Ratio <i class="ri-arrow-up-down-line"></i></th>
-                                <th>Signal</th>
+                                <th class="sortable" data-sort="total_30d_vol">30D Vol <i
+                                        class="ri-arrow-up-down-line"></i></th>
+                                <th class="sortable" data-sort="del">Del Ratio <i class="ri-arrow-up-down-line"></i>
+                                </th>
+                                <th class="sortable" data-sort="vol">Vol Ratio <i class="ri-arrow-up-down-line"></i>
+                                </th>
+                                <th>Trend</th>
+                                <th>Status</th>
                             </tr>
                         </thead>
                         <tbody id="detailed-table-body">
@@ -161,4 +205,5 @@
     <!-- Scripts -->
     <script src="js/app.js"></script>
 </body>
+
 </html>
