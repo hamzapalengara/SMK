@@ -1,5 +1,26 @@
 # NSE Pipeline — Progress & Change Log
 
+## Session: 2026-03-15 (Web App & Structure)
+
+---
+
+## 1. Local Development Structure & Git
+- Refactored the flat project into isolated subdirectories (`api/`, `backend/`, `webapp/`, `scripts/`, `docs/`, `legacy_sheets/`).
+- Initialized **Git version control** with a robust `.gitignore` to prevent tracking `.env` credentials, virtual environments, and large `.csv` data dumps.
+- Ensured total separation between the Python backend cron scripts and the public-facing API layer.
+
+## 2. Interactive Web Dashboard (`webapp/`)
+- Built a modern, dark-themed, glassmorphism HTML/CSS/JS web dashboard relying on the PHP API (`?type=signals`).
+- Implemented real-time KPI aggregations, multi-tab navigation (Active Signals, Near Miss, All Stocks) and dynamic sorting + filtering.
+- Fully decoupled from the Google Sheets structure. 
+
+## 3. Server Domain Isolation & CI/CD (`deploy.ps1`)
+- Confirmed Hostinger physical separation: `lightcoral-horse-765668.hostingersite.com` public files live entirely separate from `edumodes.com` and `foodmatetrading.com`.
+- Created `deploy.ps1` for 1-click local deployment. It maps Web files to the domain's `public_html/` and Python backend files to the secure `/home/u159571437/nse_pipeline/` directory via SCP.
+- Configured **Passwordless SSH keys** for smooth, zero-click CI/CD deployment execution.
+
+---
+
 ## Session: 2026-03-14
 
 ---
