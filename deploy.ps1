@@ -54,6 +54,12 @@ scp -P $SSH_PORT .\backend\requirements.txt "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 Write-Host "[OK] Backend deployed successfully." -ForegroundColor Green
 Write-Host ""
 
+# 4. FIX PERMISSIONS (HOSTINGER SCP QUIRK)
+Write-Host "-> Fixing CSS/JS directory permissions (chmod 755)..." -ForegroundColor Yellow
+ssh -p $SSH_PORT $SSH_ADDRESS "chmod 755 ${REMOTE_WEB_ROOT}/css && chmod 755 ${REMOTE_WEB_ROOT}/js"
+Write-Host "[OK] Permissions fixed." -ForegroundColor Green
+Write-Host ""
+
 Write-Host "=======================================================" -ForegroundColor Cyan
 Write-Host "[DONE] DEPLOYMENT COMPLETE!" -ForegroundColor Green
 Write-Host "Your website and background scripts have been updated safely." -ForegroundColor Cyan
