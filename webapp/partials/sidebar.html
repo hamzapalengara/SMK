@@ -1,25 +1,93 @@
-<aside class="sidebar">
-    <div class="logo-area">
-        <div class="logo-icon"><i class="ri-pulse-line"></i></div>
-        <div class="logo-text">SMK<span>Screener</span></div>
+<!-- Desktop Sidebar + Mobile Top Nav (Bootstrap Offcanvas) -->
+
+<!-- Mobile Top Navbar -->
+<nav class="navbar navbar-dark d-lg-none sticky-top smk-topbar">
+    <div class="container-fluid">
+        <a class="navbar-brand d-flex align-items-center gap-2" href="#">
+            <div class="brand-icon"><i class="ri-pulse-line"></i></div>
+            <span class="brand-name">SMK<span class="brand-accent">Screener</span></span>
+        </a>
+        <button class="btn btn-icon" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileMenu"
+            aria-label="Open Menu">
+            <i class="ri-menu-line fs-4"></i>
+        </button>
+    </div>
+</nav>
+
+<!-- Mobile Offcanvas Menu -->
+<div class="offcanvas offcanvas-end smk-offcanvas" tabindex="-1" id="mobileMenu" aria-labelledby="mobileMenuLabel">
+    <div class="offcanvas-header border-bottom border-secondary">
+        <div class="d-flex align-items-center gap-2">
+            <div class="brand-icon"><i class="ri-pulse-line"></i></div>
+            <h5 class="offcanvas-title mb-0" id="mobileMenuLabel">
+                SMK<span class="brand-accent">Screener</span>
+            </h5>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column p-3">
+        <nav class="nav flex-column smk-nav gap-1 flex-grow-1">
+            <a href="#" class="nav-link smk-nav-link active" data-view="dashboard" data-bs-dismiss="offcanvas">
+                <i class="ri-dashboard-3-line"></i> Dashboard
+            </a>
+            <a href="#" class="nav-link smk-nav-link" data-view="watchlist" data-bs-dismiss="offcanvas">
+                <i class="ri-star-line"></i> My Watchlist
+            </a>
+            <a href="#" class="nav-link smk-nav-link" data-view="signals" data-bs-dismiss="offcanvas">
+                <i class="ri-radar-line"></i> Active Signals
+            </a>
+        </nav>
+        <div class="smk-status mt-auto pt-3 border-top border-secondary">
+            <div class="d-flex align-items-center gap-2">
+                <div class="status-dot" id="status-dot-mobile"></div>
+                <small id="api-status-mobile" class="text-secondary">Connecting...</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Desktop Sidebar -->
+<aside class="smk-sidebar d-none d-lg-flex flex-column">
+    <div class="sidebar-brand d-flex align-items-center gap-2 mb-4">
+        <div class="brand-icon"><i class="ri-pulse-line"></i></div>
+        <div class="brand-name">SMK<span class="brand-accent">Screener</span></div>
     </div>
 
-    <nav class="main-nav">
-        <a href="#" class="nav-item active" data-view="dashboard">
-            <i class="ri-dashboard-3-line"></i> Dashboard
+    <nav class="nav flex-column smk-nav gap-1 flex-grow-1">
+        <a href="#" class="nav-link smk-nav-link active" data-view="dashboard">
+            <i class="ri-dashboard-3-line"></i>
+            <span>Dashboard</span>
         </a>
-        <a href="#" class="nav-item" data-view="watchlist">
-            <i class="ri-star-line"></i> Watchlist
+        <a href="#" class="nav-link smk-nav-link" data-view="watchlist">
+            <i class="ri-star-line"></i>
+            <span>My Watchlist</span>
         </a>
-        <a href="#" class="nav-item" data-view="signals">
-            <i class="ri-radar-line"></i> Active Signals
+        <a href="#" class="nav-link smk-nav-link" data-view="signals">
+            <i class="ri-radar-line"></i>
+            <span>Active Signals</span>
         </a>
     </nav>
 
-    <div class="sidebar-footer">
-        <div class="status-indicator">
-            <div class="status-dot"></div>
-            <span id="api-status">Connecting API...</span>
+    <div class="smk-status mt-auto pt-3 border-top border-secondary">
+        <div class="d-flex align-items-center gap-2">
+            <div class="status-dot" id="status-dot-desktop"></div>
+            <small id="api-status" class="text-secondary">Connecting...</small>
         </div>
     </div>
 </aside>
+
+<!-- Mobile Bottom Tab Bar (iOS/Android App Style) -->
+<nav class="smk-bottom-nav d-flex d-lg-none">
+    <a href="#" class="bottom-nav-item active" data-view="dashboard">
+        <i class="ri-dashboard-3-line"></i>
+        <span>Dashboard</span>
+    </a>
+    <a href="#" class="bottom-nav-item" data-view="watchlist">
+        <i class="ri-star-line"></i>
+        <span>Watchlist</span>
+    </a>
+    <a href="#" class="bottom-nav-item" data-view="signals">
+        <i class="ri-radar-line"></i>
+        <span>Signals</span>
+    </a>
+</nav>

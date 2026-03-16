@@ -1,88 +1,128 @@
 <div id="view-dashboard" class="view-section active">
-    <!-- KPI Grid -->
-    <div class="kpi-grid">
-        <div class="kpi-card glass-panel">
-            <div class="kpi-icon blue"><i class="ri-database-2-line"></i></div>
-            <div class="kpi-data">
-                <h3>Total Tracked</h3>
-                <div class="kpi-value" id="kpi-total">--</div>
+
+    <!-- KPI Cards (2-col on mobile, 4-col on desktop) -->
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card h-100">
+                <div class="kpi-icon-wrap kpi-blue">
+                    <i class="ri-database-2-line"></i>
+                </div>
+                <div>
+                    <div class="kpi-label">Total Tracked</div>
+                    <div class="kpi-value" id="kpi-total">--</div>
+                </div>
             </div>
         </div>
-
-        <div class="kpi-card glass-panel">
-            <div class="kpi-icon green kpi-pulse"><i class="ri-flashlight-fill"></i></div>
-            <div class="kpi-data">
-                <h3>Active Signals</h3>
-                <div class="kpi-value" id="kpi-active">--</div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card h-100 kpi-glow">
+                <div class="kpi-icon-wrap kpi-green">
+                    <i class="ri-flashlight-fill"></i>
+                </div>
+                <div>
+                    <div class="kpi-label">Active Signals</div>
+                    <div class="kpi-value text-success" id="kpi-active">--</div>
+                </div>
             </div>
         </div>
-
-        <div class="kpi-card glass-panel">
-            <div class="kpi-icon orange"><i class="ri-target-line"></i></div>
-            <div class="kpi-data">
-                <h3>Near Threshold</h3>
-                <div class="kpi-value" id="kpi-near">--</div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card h-100">
+                <div class="kpi-icon-wrap kpi-orange">
+                    <i class="ri-target-line"></i>
+                </div>
+                <div>
+                    <div class="kpi-label">Near Threshold</div>
+                    <div class="kpi-value text-warning" id="kpi-near">--</div>
+                </div>
             </div>
         </div>
-
-        <div class="kpi-card glass-panel">
-            <div class="kpi-icon purple"><i class="ri-bar-chart-grouped-line"></i></div>
-            <div class="kpi-data">
-                <h3>Vol Strong</h3>
-                <div class="kpi-value" id="kpi-vol">--</div>
+        <div class="col-6 col-lg-3">
+            <div class="kpi-card h-100">
+                <div class="kpi-icon-wrap kpi-purple">
+                    <i class="ri-bar-chart-2-line"></i>
+                </div>
+                <div>
+                    <div class="kpi-label">Vol Strong</div>
+                    <div class="kpi-value text-info" id="kpi-vol">--</div>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- Charts Row -->
-    <div class="charts-row mt-8">
-        <div class="chart-container glass-panel">
-            <div class="chart-header">
-                <h3>Highest Volume Stocks (30-Day)</h3>
+    <!-- Charts: side by side on desktop, stacked on mobile -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-6">
+            <div class="smk-card p-3 h-100">
+                <div class="chart-label mb-2">
+                    <i class="ri-bar-chart-fill text-danger me-1"></i>
+                    Top Volume Stocks (30-Day)
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="chartVol30"></canvas>
+                </div>
             </div>
-            <canvas id="chartVol30"></canvas>
         </div>
-        <div class="chart-container glass-panel">
-            <div class="chart-header">
-                <h3>Composite Signal Score (Del × Vol)</h3>
+        <div class="col-12 col-lg-6">
+            <div class="smk-card p-3 h-100">
+                <div class="chart-label mb-2">
+                    <i class="ri-fire-fill text-warning me-1"></i>
+                    Conviction Score (Del × Vol)
+                </div>
+                <div class="chart-wrap">
+                    <canvas id="chartScore"></canvas>
+                </div>
             </div>
-            <canvas id="chartScore"></canvas>
         </div>
     </div>
 
-    <div class="chart-container glass-panel mt-8 full-width-chart">
-        <div class="chart-header">
-            <h3>Volume Momentum (Change % vs Prior Day)</h3>
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <div class="smk-card p-3">
+                <div class="chart-label mb-2">
+                    <i class="ri-pulse-line text-info me-1"></i>
+                    Volume Momentum (Today vs Yesterday %)
+                </div>
+                <div class="chart-wrap chart-wide">
+                    <canvas id="chartMomentum"></canvas>
+                </div>
+            </div>
         </div>
-        <canvas id="chartMomentum"></canvas>
     </div>
 
-    <!-- Top Ranked Signals -->
-    <div class="section-header mt-8">
-        <h2>Top Ranked Active Signals</h2>
-        <p>Ranked by 30-Day Traded Volume</p>
+    <!-- Top Active Signals Table -->
+    <div class="section-heading mb-3">
+        <span class="badge badge-signal me-2">LIVE</span>
+        <strong>Today's Top Active Signals</strong>
+        <span class="text-secondary small ms-2">Ranked by 30-Day Volume</span>
     </div>
 
-    <div class="glass-panel table-container">
-        <table class="data-table" id="dashboard-table">
-            <thead>
-                <tr>
-                    <th>Fav</th>
-                    <th>Symbol</th>
-                    <th>Conviction</th>
-                    <th>30D Vol</th>
-                    <th>30D Del</th>
-                    <th>D0 Vol</th>
-                    <th>Trend</th>
-                    <th>Signal</th>
-                </tr>
-            </thead>
-            <tbody id="dashboard-table-body">
-                <!-- Populated by JS -->
-                <tr>
-                    <td colspan="8" class="text-center loading-text">Loading signals...</td>
-                </tr>
-            </tbody>
-        </table>
+    <!-- Mobile: Stack Cards -->
+    <div id="dashboard-cards" class="d-lg-none"></div>
+
+    <!-- Desktop: Table -->
+    <div class="smk-card d-none d-lg-block">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover smk-table mb-0" id="dashboard-table">
+                <thead>
+                    <tr>
+                        <th class="ps-3">Watch</th>
+                        <th>Symbol</th>
+                        <th>Conviction</th>
+                        <th>30D Volume</th>
+                        <th>30D Delivery</th>
+                        <th>Today's Vol</th>
+                        <th>Momentum</th>
+                        <th class="pe-3">Signal</th>
+                    </tr>
+                </thead>
+                <tbody id="dashboard-table-body">
+                    <tr>
+                        <td colspan="8" class="text-center py-5 text-secondary">
+                            <i class="ri-loader-4-line ri-spin fs-3"></i>
+                            <div class="mt-2">Loading signals...</div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>

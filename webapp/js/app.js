@@ -1,4 +1,5 @@
-// SMK Screener Web App Logic
+// ── SMK Screener — App Logic ──────────────────────────────────────────────
+'use strict';
 
 const API_SIGNALS = 'https://lightcoral-horse-765668.hostingersite.com/api/nse.php?type=signals&format=json';
 const API_ANALYSIS = 'https://lightcoral-horse-765668.hostingersite.com/api/nse.php?type=analysis&format=json';
@@ -8,7 +9,14 @@ let currentView = 'dashboard';
 let sortCol = 'total_30d_vol';
 let sortAsc = false;
 let watchlist = JSON.parse(localStorage.getItem('smk_watchlist') || '[]');
+let ui = {};
 
+// Chart instances
+let chartVol30Instance = null;
+let chartScoreInstance = null;
+let chartMomentumInstance = null;
+
+// ── Watchlist toggle (global so inline HTML can call it)
 window.toggleWatchlist = function (symbol) {
     if (watchlist.includes(symbol)) {
         watchlist = watchlist.filter(s => s !== symbol);
@@ -16,88 +24,86 @@ window.toggleWatchlist = function (symbol) {
         watchlist.push(symbol);
     }
     localStorage.setItem('smk_watchlist', JSON.stringify(watchlist));
+    // Refresh current view
     if (currentView === 'dashboard') renderDashboard();
-    else renderDetailedTable();
+    else renderListView();
 };
 
-// Charts
-let chartVol30Instance = null;
-let chartScoreInstance = null;
-let chartMomentumInstance = null;
-
-// DOM Elements - Set after HTML is dynamically loaded
-let ui = {};
-
-// Initialize App Architecture
+// ── Initialise ────────────────────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', async () => {
-    // 1. Load HTML Partials Dynamically
+    // 1. Load HTML partials
     await loadComponent('layout-sidebar', 'partials/sidebar.html');
     await loadComponent('layout-header', 'partials/header.html');
     await loadComponent('layout-view-dashboard', 'partials/dashboard.html');
     await loadComponent('layout-view-generic', 'partials/table.html');
 
-    // 2. Bind DOM Elements now that they exist
-    bindUIElements();
+    // 2. Bind UI references
+    bindUI();
 
-    // 3. Configure Chart.js defaults
-    Chart.defaults.color = '#94a3b8';
+    // 3. Chart.js defaults
+    Chart.defaults.color = '#64748b';
     Chart.defaults.font.family = "'Inter', sans-serif";
-    Chart.defaults.scale.grid.color = 'rgba(255, 255, 255, 0.05)';
+    Chart.defaults.scale.grid.color = 'rgba(255,255,255,0.05)';
 
-    // 4. Start Logic
+    // 4. Wire up all nav items (sidebar + bottom nav)
     initNavigation();
     initSorting();
 
+    // 5. Refresh btn
     ui.btnRefresh.addEventListener('click', () => {
-        ui.btnRefresh.querySelector('i').classList.add('ri-settings-4-line', 'ri-spin');
-        fetchData();
+        const icon = ui.btnRefresh.querySelector('i');
+        icon.className = 'ri-loader-4-line ri-spin';
+        fetchData().finally(() => { icon.className = 'ri-refresh-line'; });
     });
 
-    ui.searchInput.addEventListener('input', renderDetailedTable);
+    // 6. Search
+    ui.searchInput.addEventListener('input', renderListView);
 
-    // Initial API fetch
+    // 7. Fetch data
     fetchData();
 });
 
-// HTML Loader Helper
-async function loadComponent(targetId, path) {
+// ── Partial loader ────────────────────────────────────────────────────────
+async function loadComponent(id, path) {
     try {
-        const response = await fetch(path);
-        const html = await response.text();
-        document.getElementById(targetId).innerHTML = html;
-    } catch (err) {
-        console.error(`Failed to load component ` + path, err);
+        const res = await fetch(path);
+        const html = await res.text();
+        document.getElementById(id).innerHTML = html;
+    } catch (e) {
+        console.error('Failed to load', path, e);
     }
 }
 
-function bindUIElements() {
+// ── Bind DOM refs ─────────────────────────────────────────────────────────
+function bindUI() {
     ui = {
         apiStatus: document.getElementById('api-status'),
-        statusDot: document.querySelector('.status-dot'),
+        apiStatusMobile: document.getElementById('api-status-mobile'),
+        statusDotD: document.getElementById('status-dot-desktop'),
+        statusDotM: document.getElementById('status-dot-mobile'),
         lastUpdated: document.getElementById('last-updated'),
         btnRefresh: document.getElementById('refresh-btn'),
         kpiTotal: document.getElementById('kpi-total'),
         kpiActive: document.getElementById('kpi-active'),
         kpiNear: document.getElementById('kpi-near'),
         kpiVol: document.getElementById('kpi-vol'),
-        dashboardBody: document.getElementById('dashboard-table-body'),
-        detailedBody: document.getElementById('detailed-table-body'),
+        dashTableBody: document.getElementById('dashboard-table-body'),
+        dashCards: document.getElementById('dashboard-cards'),
+        listTableBody: document.getElementById('detailed-table-body'),
+        listCards: document.getElementById('list-cards'),
         searchInput: document.getElementById('table-search'),
-        pageTitle: document.getElementById('page-title')
+        pageTitle: document.getElementById('page-title'),
+        eduBanner: document.getElementById('edu-banner'),
     };
 }
 
-// Navigation Handling
+// ── Navigation ────────────────────────────────────────────────────────────
 function initNavigation() {
-    const navItems = document.querySelectorAll('.nav-item');
-    navItems.forEach(item => {
-        item.addEventListener('click', (e) => {
+    // All clickable nav links (sidebar, offcanvas, bottom bar)
+    document.querySelectorAll('[data-view]').forEach(el => {
+        el.addEventListener('click', e => {
             e.preventDefault();
-            navItems.forEach(n => n.classList.remove('active'));
-            item.classList.add('active');
-
-            const view = item.getAttribute('data-view');
-            switchView(view);
+            switchView(el.getAttribute('data-view'));
         });
     });
 }
@@ -105,72 +111,85 @@ function initNavigation() {
 function switchView(view) {
     currentView = view;
 
-    // Hide all views
-    document.querySelectorAll('.view-section').forEach(v => v.classList.remove('active'));
+    // Update active state on every nav group
+    document.querySelectorAll('[data-view]').forEach(el => {
+        const isActive = el.getAttribute('data-view') === view;
+        el.classList.toggle('active', isActive);
+    });
+
+    // Show/hide view sections
+    document.querySelectorAll('.view-section').forEach(s => s.classList.remove('active'));
 
     if (view === 'dashboard') {
         document.getElementById('view-dashboard').classList.add('active');
-        document.getElementById('view-generic').classList.add('hidden');
-        ui.pageTitle.textContent = "Market Overview";
+        document.getElementById('view-generic').classList.remove('active');
+        if (ui.pageTitle) ui.pageTitle.textContent = 'Market Overview';
     } else {
-        document.getElementById('view-generic').classList.remove('hidden');
         document.getElementById('view-generic').classList.add('active');
+        document.getElementById('view-dashboard').classList.remove('active');
 
-        const edu = document.getElementById('edu-banner');
-        if (view === 'signals') {
-            ui.pageTitle.textContent = "Active Signals";
-            edu.classList.remove('hidden');
-        } else {
-            edu.classList.add('hidden');
-            if (view === 'near-miss') ui.pageTitle.textContent = "Near Threshold Watchlist";
-            if (view === 'all-stocks') ui.pageTitle.textContent = "All Tracked Stocks";
-            if (view === 'watchlist') ui.pageTitle.textContent = "My Watchlist";
+        // Educational banner only for Signals
+        if (ui.eduBanner) {
+            if (view === 'signals') {
+                ui.eduBanner.classList.remove('hidden');
+            } else {
+                ui.eduBanner.classList.add('hidden');
+            }
         }
 
-        renderDetailedTable();
+        if (view === 'signals') ui.pageTitle.textContent = 'Active Signals';
+        if (view === 'watchlist') ui.pageTitle.textContent = 'My Watchlist';
+
+        renderListView();
     }
 }
 
-// Data Fetching
+// ── Data Fetching ─────────────────────────────────────────────────────────
 async function fetchData() {
+    setStatus('loading');
     try {
-        ui.apiStatus.textContent = 'Fetching...';
-        ui.statusDot.className = 'status-dot';
-
-        const [sigReq, anaReq] = await Promise.all([
+        const [sigRes, anaRes] = await Promise.all([
             fetch(API_SIGNALS),
-            fetch(API_ANALYSIS)
+            fetch(API_ANALYSIS),
         ]);
-
-        if (!sigReq.ok || !anaReq.ok) throw new Error('API Response not OK');
-
-        const sigJson = await sigReq.json();
-        const anaJson = await anaReq.json();
-
-        if (sigJson && sigJson.data && anaJson && anaJson.data) {
+        if (!sigRes.ok || !anaRes.ok) throw new Error('API error');
+        const sigJson = await sigRes.json();
+        const anaJson = await anaRes.json();
+        if (sigJson?.data && anaJson?.data) {
             processData(sigJson.data, anaJson.data, sigJson.meta);
-            ui.statusDot.className = 'status-dot online';
-            ui.apiStatus.textContent = 'API Connected';
+            setStatus('online');
         }
     } catch (err) {
-        console.error("Fetch error:", err);
-        ui.statusDot.className = 'status-dot offline';
-        ui.apiStatus.textContent = 'Connection Failed';
-
-        ui.dashboardBody.innerHTML = `<tr><td colspan="8" class="text-center loading-text" style="color:var(--accent-red)">Error loading data from API.</td></tr>`;
-    } finally {
-        setTimeout(() => {
-            ui.btnRefresh.querySelector('i').classList.remove('ri-settings-4-line', 'ri-spin');
-        }, 500);
+        console.error(err);
+        setStatus('offline');
+        showError();
     }
 }
 
-function processData(sigData, anaData, meta) {
-    // Merge data arrays by symbol
-    const anaMap = {};
-    anaData.forEach(row => {
-        anaMap[row.symbol] = row;
+function setStatus(state) {
+    const dot = ['status-dot-desktop', 'status-dot-mobile'].map(id => document.getElementById(id));
+    const texts = [ui.apiStatus, ui.apiStatusMobile];
+    dot.forEach(d => { if (d) d.className = `status-dot${state === 'online' ? ' online' : state === 'offline' ? ' offline' : ''}`; });
+    texts.forEach(t => {
+        if (!t) return;
+        if (state === 'online') t.textContent = 'Live';
+        if (state === 'offline') t.textContent = 'Offline';
+        if (state === 'loading') t.textContent = 'Loading…';
     });
+}
+
+function showError() {
+    const msg = `<tr><td colspan="8" class="text-center py-5 text-danger">
+        <i class="ri-error-warning-line fs-3"></i>
+        <div class="mt-2 small">Could not connect to API. Please try refreshing.</div>
+    </td></tr>`;
+    if (ui.dashTableBody) ui.dashTableBody.innerHTML = msg;
+}
+
+// ── Data Processing ───────────────────────────────────────────────────────
+function processData(sigData, anaData, meta) {
+    const anaMap = {};
+    anaData.forEach(r => { anaMap[r.symbol] = r; });
 
     globalData = sigData.map(row => {
         const del = parseFloat(row.del_ratio) || 0;
@@ -180,59 +199,253 @@ function processData(sigData, anaData, meta) {
         let category = 'neutral';
         if (active) category = 'active';
         else if (del >= 1.5 && vol >= 1.3) category = 'near';
-        else if (del < 1.5 && vol >= 1.5) category = 'vol';
+        else if (vol >= 1.5) category = 'vol';
 
-        const anaInfo = anaMap[row.symbol] || {};
-        const d0vol = parseFloat(anaInfo.d0_vol) || 0;
-        const d1vol = parseFloat(anaInfo.d1_vol) || 0;
-        const total30dVol = parseFloat(anaInfo.total_30d_vol) || 0;
-        const total30dDel = parseFloat(anaInfo.total_30d_deliv) || 0;
-
-        // Momentum %
-        let momentumPct = 0;
-        if (d1vol > 0) momentumPct = ((d0vol - d1vol) / d1vol) * 100;
+        const ana = anaMap[row.symbol] || {};
+        const d0vol = parseFloat(ana.d0_vol) || 0;
+        const d1vol = parseFloat(ana.d1_vol) || 0;
+        const v30 = parseFloat(ana.total_30d_vol) || 0;
+        const d30 = parseFloat(ana.total_30d_deliv) || 0;
+        const momPct = d1vol > 0 ? ((d0vol - d1vol) / d1vol) * 100 : 0;
 
         return {
             symbol: row.symbol || 'UNKNOWN',
-            del: del,
-            vol: vol,
-            score: (del * vol),
-            active: active,
-            category: category,
-            days: parseInt(row.days_available) || 0,
-
-            // From Analysis API
+            del, vol,
+            score: del * vol,
+            active, category,
             d0_vol: d0vol,
             d1_vol: d1vol,
-            total_30d_vol: total30dVol,
-            total_30d_deliv: total30dDel,
-            momentum_pct: momentumPct
+            total_30d_vol: v30,
+            total_30d_deliv: d30,
+            momentum_pct: momPct,
         };
     });
 
-    if (meta && meta.trade_date) {
-        ui.lastUpdated.textContent = `Market Data Date: ${meta.trade_date} | Tracked: ${globalData.length} NSE 500 Stocks`;
+    if (meta?.trade_date) {
+        ui.lastUpdated.textContent = `Date: ${meta.trade_date}  ·  ${globalData.length} NSE 500 stocks tracked`;
     }
 
     updateKPIs();
     renderCharts();
     renderDashboard();
-    if (currentView !== 'dashboard') renderDetailedTable();
+    if (currentView !== 'dashboard') renderListView();
 }
 
+// ── KPI ───────────────────────────────────────────────────────────────────
 function updateKPIs() {
     const total = globalData.length;
     const active = globalData.filter(d => d.category === 'active').length;
     const near = globalData.filter(d => d.category === 'near').length;
     const vol = globalData.filter(d => d.category === 'vol').length;
-
-    animateValue(ui.kpiTotal, 0, total, 1000);
-    animateValue(ui.kpiActive, 0, active, 1000);
-    animateValue(ui.kpiNear, 0, near, 1000);
-    animateValue(ui.kpiVol, 0, vol, 1000);
+    animateCount(ui.kpiTotal, 0, total, 900);
+    animateCount(ui.kpiActive, 0, active, 900);
+    animateCount(ui.kpiNear, 0, near, 900);
+    animateCount(ui.kpiVol, 0, vol, 900);
 }
 
-// Format numbers (Cr / L)
+// ── Charts ────────────────────────────────────────────────────────────────
+function renderCharts() {
+    if (!globalData.length) return;
+
+    const byVol = [...globalData].sort((a, b) => b.total_30d_vol - a.total_30d_vol).slice(0, 15);
+    const topScore = [...globalData].sort((a, b) => b.score - a.score).slice(0, 15);
+    const byMomentum = [...globalData].filter(x => x.momentum_pct !== 0)
+        .sort((a, b) => Math.abs(b.momentum_pct) - Math.abs(a.momentum_pct))
+        .slice(0, 20);
+
+    const baseOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { bodyFont: { family: "'Inter', sans-serif" } } },
+        scales: { x: { ticks: { font: { size: 10 } } }, y: { ticks: { font: { size: 10 } } } },
+    };
+
+    if (chartVol30Instance) chartVol30Instance.destroy();
+    if (chartScoreInstance) chartScoreInstance.destroy();
+    if (chartMomentumInstance) chartMomentumInstance.destroy();
+
+    chartVol30Instance = new Chart(document.getElementById('chartVol30'), {
+        type: 'bar',
+        data: {
+            labels: byVol.map(d => d.symbol),
+            datasets: [{ data: byVol.map(d => d.total_30d_vol), backgroundColor: 'rgba(239,68,68,0.75)', borderRadius: 4 }]
+        },
+        options: baseOptions,
+    });
+
+    chartScoreInstance = new Chart(document.getElementById('chartScore'), {
+        type: 'bar',
+        data: {
+            labels: topScore.map(d => d.symbol),
+            datasets: [{ data: topScore.map(d => d.score), backgroundColor: 'rgba(245,158,11,0.75)', borderRadius: 4 }]
+        },
+        options: baseOptions,
+    });
+
+    chartMomentumInstance = new Chart(document.getElementById('chartMomentum'), {
+        type: 'bar',
+        data: {
+            labels: byMomentum.map(d => d.symbol),
+            datasets: [{
+                data: byMomentum.map(d => d.momentum_pct),
+                backgroundColor: byMomentum.map(d => d.momentum_pct > 0 ? 'rgba(16,185,129,0.75)' : 'rgba(239,68,68,0.5)'),
+                borderRadius: 4,
+            }]
+        },
+        options: baseOptions,
+    });
+}
+
+// ── Dashboard ─────────────────────────────────────────────────────────────
+function renderDashboard() {
+    let data = globalData.filter(d => d.category === 'active')
+        .sort((a, b) => b.total_30d_vol - a.total_30d_vol)
+        .slice(0, 20);
+
+    if (data.length < 6) {
+        const pad = globalData.filter(d => d.category === 'near')
+            .sort((a, b) => b.score - a.score)
+            .slice(0, 8 - data.length);
+        data = [...data, ...pad];
+    }
+
+    if (!data.length) {
+        const empty = `<p class="text-secondary text-center py-4">No signals to display.</p>`;
+        if (ui.dashTableBody) ui.dashTableBody.innerHTML = `<tr><td colspan="8" class="text-center py-4 text-secondary">No signals to display.</td></tr>`;
+        if (ui.dashCards) ui.dashCards.innerHTML = empty;
+        return;
+    }
+
+    // Desktop table rows
+    if (ui.dashTableBody) {
+        ui.dashTableBody.innerHTML = data.map(row => tableRowHTML(row)).join('');
+    }
+
+    // Mobile cards
+    if (ui.dashCards) {
+        ui.dashCards.innerHTML = data.map(row => stockCardHTML(row)).join('');
+    }
+}
+
+// ── List View (Watchlist / Active Signals) ────────────────────────────────
+function renderListView() {
+    let data = [...globalData];
+
+    if (currentView === 'signals') data = data.filter(d => d.category === 'active');
+    if (currentView === 'watchlist') data = data.filter(d => watchlist.includes(d.symbol));
+
+    const term = ui.searchInput?.value?.toUpperCase() || '';
+    if (term) data = data.filter(d => d.symbol.includes(term));
+
+    data.sort((a, b) => {
+        const vA = a[sortCol], vB = b[sortCol];
+        if (typeof vA === 'string') return sortAsc ? vA.localeCompare(vB) : vB.localeCompare(vA);
+        return sortAsc ? vA - vB : vB - vA;
+    });
+
+    if (!data.length) {
+        const empty = `<p class="text-secondary text-center py-5">
+            <i class="ri-inbox-line fs-2 d-block mb-2"></i>
+            ${currentView === 'watchlist' ? 'Star a stock to add it to your Watchlist.' : 'No stocks match your criteria.'}
+        </p>`;
+        if (ui.listTableBody) ui.listTableBody.innerHTML = `<tr><td colspan="8">${empty}</td></tr>`;
+        if (ui.listCards) ui.listCards.innerHTML = empty;
+        return;
+    }
+
+    if (ui.listTableBody) {
+        ui.listTableBody.innerHTML = data.map(row => tableRowHTML(row)).join('');
+    }
+
+    if (ui.listCards) {
+        ui.listCards.innerHTML = data.map(row => stockCardHTML(row)).join('');
+    }
+}
+
+// ── Render Helpers ────────────────────────────────────────────────────────
+function tableRowHTML(row) {
+    const isFav = watchlist.includes(row.symbol);
+    const trend = formatTrend(row.momentum_pct);
+    const badge = badgeHTML(row.category);
+    const conv = convictionHTML(row.score);
+
+    return `<tr>
+        <td class="ps-3"><i class="${isFav ? 'ri-star-fill active' : 'ri-star-line'} star-btn" onclick="toggleWatchlist('${row.symbol}')"></i></td>
+        <td><span class="symbol-bold">${row.symbol}</span></td>
+        <td>${conv}</td>
+        <td class="fw-semibold">${fmtVol(row.total_30d_vol)}</td>
+        <td class="${row.del >= 2 ? 'text-success' : row.del >= 1 ? 'text-warning' : 'text-secondary'}">${row.del.toFixed(2)}x</td>
+        <td class="${row.vol >= 1.5 ? 'text-success' : row.vol >= 1 ? 'text-warning' : 'text-secondary'}">${row.vol.toFixed(2)}x</td>
+        <td class="${trend.cls}">${trend.text}</td>
+        <td class="pe-3">${badge}</td>
+    </tr>`;
+}
+
+function stockCardHTML(row) {
+    const isFav = watchlist.includes(row.symbol);
+    const trend = formatTrend(row.momentum_pct);
+    const badge = badgeHTML(row.category);
+    const conv = convictionHTML(row.score);
+
+    return `<div class="stock-card">
+        <div class="stock-card-header">
+            <div class="d-flex align-items-center gap-3">
+                <span class="stock-card-symbol">${row.symbol}</span>
+                ${conv}
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                ${badge}
+                <i class="${isFav ? 'ri-star-fill active' : 'ri-star-line'} star-btn" onclick="toggleWatchlist('${row.symbol}')"></i>
+            </div>
+        </div>
+        <div class="stock-card-body">
+            <div class="stock-metric">
+                <div class="stock-metric-label">30D Volume</div>
+                <div class="stock-metric-value">${fmtVol(row.total_30d_vol)}</div>
+            </div>
+            <div class="stock-metric">
+                <div class="stock-metric-label">30D Delivery</div>
+                <div class="stock-metric-value">${fmtVol(row.total_30d_deliv)}</div>
+            </div>
+            <div class="stock-metric">
+                <div class="stock-metric-label">Del Ratio</div>
+                <div class="stock-metric-value ${row.del >= 2 ? 'text-success' : row.del >= 1 ? 'text-warning' : 'text-secondary'}">${row.del.toFixed(2)}x</div>
+            </div>
+            <div class="stock-metric">
+                <div class="stock-metric-label">Momentum</div>
+                <div class="stock-metric-value ${trend.cls}">${trend.text}</div>
+            </div>
+        </div>
+    </div>`;
+}
+
+function convictionHTML(score) {
+    let level = score >= 5 ? 'on-red' : score >= 2 ? 'on-orange' : 'on-green';
+    const count = score >= 5 ? 3 : score >= 2 ? 2 : 1;
+    const pips = [1, 2, 3].map(i => `<span class="pip ${i <= count ? level : ''}"></span>`).join('');
+    return `<span class="conviction-pip">${pips}</span>`;
+}
+
+function badgeHTML(category) {
+    const map = {
+        active: ['badge-active', 'SIGNAL'],
+        near: ['badge-near', 'RISING'],
+        vol: ['badge-vol', 'VOL⬆'],
+        neutral: ['badge-neutral', 'WATCH'],
+    };
+    const [cls, label] = map[category] || map.neutral;
+    return `<span class="${cls}">${label}</span>`;
+}
+
+function formatTrend(pct) {
+    if (!pct || pct === 0) return { text: '─', cls: 'trend-flat' };
+    if (pct > 20) return { text: `▲▲ +${Math.round(pct)}%`, cls: 'trend-up' };
+    if (pct > 5) return { text: `▲ +${Math.round(pct)}%`, cls: 'trend-up' };
+    if (pct < -20) return { text: `▼▼ ${Math.round(pct)}%`, cls: 'trend-down' };
+    if (pct < -5) return { text: `▼ ${Math.round(pct)}%`, cls: 'trend-down' };
+    return { text: `→ ${Math.round(pct)}%`, cls: 'trend-flat' };
+}
+
 function fmtVol(v) {
     if (!v || isNaN(v)) return '—';
     if (v >= 1e7) return (v / 1e7).toFixed(2) + ' Cr';
@@ -240,219 +453,29 @@ function fmtVol(v) {
     return Math.round(v).toLocaleString();
 }
 
-function formatTrend(pct) {
-    if (pct === 0) return { text: "— 0%", cls: "trend-flat" };
-    if (pct > 20) return { text: `▲▲ +${Math.round(pct)}%`, cls: "trend-up" };
-    if (pct > 5) return { text: `▲ +${Math.round(pct)}%`, cls: "trend-up" };
-    if (pct < -20) return { text: `▼▼ ${Math.round(pct)}%`, cls: "trend-down" };
-    if (pct < -5) return { text: `▼ ${Math.round(pct)}%`, cls: "trend-down" };
-    return { text: `→ ${Math.round(pct)}%`, cls: "trend-flat" };
-}
-
-// Render Charts
-function renderCharts() {
-    if (!globalData || globalData.length === 0) return;
-
-    // Sort array copies 
-    const byVol = [...globalData].sort((a, b) => b.total_30d_vol - a.total_30d_vol).slice(0, 15);
-    const topScore = [...globalData].sort((a, b) => b.score - a.score).slice(0, 20);
-    const byMomentum = [...globalData].filter(x => x.momentum_pct !== 0).sort((a, b) => b.total_30d_vol - a.total_30d_vol).slice(0, 20);
-
-    // 1. Volumes Chart
-    if (chartVol30Instance) chartVol30Instance.destroy();
-    chartVol30Instance = new Chart(document.getElementById('chartVol30'), {
-        type: 'bar',
-        data: {
-            labels: byVol.map(d => d.symbol),
-            datasets: [{
-                label: '30-Day Traded Volume (shares)',
-                data: byVol.map(d => d.total_30d_vol),
-                backgroundColor: 'rgba(239, 68, 68, 0.8)',
-                borderRadius: 4
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } }
-        }
-    });
-
-    // 2. Score Chart
-    if (chartScoreInstance) chartScoreInstance.destroy();
-    chartScoreInstance = new Chart(document.getElementById('chartScore'), {
-        type: 'bar',
-        data: {
-            labels: topScore.map(d => d.symbol),
-            datasets: [{
-                label: 'Score (DelRatio × VolRatio)',
-                data: topScore.map(d => d.score),
-                backgroundColor: 'rgba(139, 92, 246, 0.8)',
-                borderRadius: 4
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } }
-        }
-    });
-
-    // 3. Momentum Chart
-    if (chartMomentumInstance) chartMomentumInstance.destroy();
-    chartMomentumInstance = new Chart(document.getElementById('chartMomentum'), {
-        type: 'bar',
-        data: {
-            labels: byMomentum.map(d => d.symbol),
-            datasets: [{
-                label: '% Change vs Prior Day',
-                data: byMomentum.map(d => d.momentum_pct),
-                backgroundColor: byMomentum.map(d => d.momentum_pct > 0 ? 'rgba(59, 130, 246, 0.8)' : 'rgba(148, 163, 184, 0.4)'),
-                borderRadius: 4
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } }
-        }
-    });
-}
-
-// Rendering
-function renderDashboard() {
-    let dashData = globalData.filter(d => d.category === 'active').sort((a, b) => b.total_30d_vol - a.total_30d_vol).slice(0, 20);
-
-    // If few active, pad with near miss
-    if (dashData.length < 8) {
-        let pad = globalData.filter(d => d.category === 'near').sort((a, b) => b.score - a.score).slice(0, 10);
-        dashData = [...dashData, ...pad];
-    }
-
-    if (dashData.length === 0) {
-        ui.dashboardBody.innerHTML = `<tr><td colspan="8" class="text-center loading-text">No signals to display.</td></tr>`;
-        return;
-    }
-
-    ui.dashboardBody.innerHTML = '';
-    dashData.forEach((row, i) => {
-        ui.dashboardBody.appendChild(createRowHTML(row, false, i + 1));
-    });
-}
-
-function renderDetailedTable() {
-    let filteredData = [...globalData];
-
-    if (currentView === 'signals') {
-        filteredData = filteredData.filter(d => d.category === 'active');
-    } else if (currentView === 'near-miss') {
-        filteredData = filteredData.filter(d => d.category === 'near');
-    } else if (currentView === 'watchlist') {
-        filteredData = filteredData.filter(d => watchlist.includes(d.symbol));
-    }
-
-    const term = ui.searchInput.value.toUpperCase();
-    if (term) filteredData = filteredData.filter(d => d.symbol.includes(term));
-
-    filteredData.sort((a, b) => {
-        let valA = a[sortCol];
-        let valB = b[sortCol];
-
-        if (typeof valA === 'string') return sortAsc ? valA.localeCompare(valB) : valB.localeCompare(valA);
-        return sortAsc ? valA - valB : valB - valA;
-    });
-
-    ui.detailedBody.innerHTML = '';
-
-    if (filteredData.length === 0) {
-        ui.detailedBody.innerHTML = `<tr><td colspan="8" class="text-center loading-text">No stocks match your criteria.</td></tr>`;
-        return;
-    }
-
-    filteredData.forEach((row, index) => {
-        ui.detailedBody.appendChild(createRowHTML(row, true, index + 1));
-    });
-}
-
-function createRowHTML(row, isDetailed, index = 0) {
-    const tr = document.createElement('tr');
-
-    const delClass = row.del >= 2.0 ? 'val-high' : (row.del >= 1.0 ? 'val-med' : 'val-low');
-    const volClass = row.vol >= 1.5 ? 'val-high' : (row.vol >= 1.0 ? 'val-med' : 'val-low');
-    const trend = formatTrend(row.momentum_pct);
-
-    let convHtml = `<div class="conviction-meter conv-low"><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i></div>`;
-    if (row.score >= 5.0) {
-        convHtml = `<div class="conviction-meter conv-high"><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i></div>`;
-    } else if (row.score >= 2.0) {
-        convHtml = `<div class="conviction-meter conv-med"><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i></div>`;
-    }
-
-    const isFav = watchlist.includes(row.symbol);
-    const starIcon = isFav ? 'ri-star-fill active' : 'ri-star-line';
-    const favHtml = `<i class="${starIcon} star-btn" onclick="toggleWatchlist('${row.symbol}')"></i>`;
-
-    let badge = `<span class="badge badge-neutral">NEUTRAL</span>`;
-    if (row.category === 'active') badge = `<span class="badge badge-active">ACTIVE SIGNAL</span>`;
-    else if (row.category === 'near') badge = `<span class="badge badge-near">NEAR MISS</span>`;
-    else if (row.category === 'vol') badge = `<span class="badge badge-vol">VOL STRONG</span>`;
-
-    let html = ``;
-
-    if (isDetailed) {
-        html += `
-            <td data-label="Watch">${favHtml}</td>
-            <td data-label="Symbol" class="symbol-cell">${row.symbol}</td>
-            <td data-label="Conviction">${convHtml}</td>
-            <td data-label="30D Vol">${fmtVol(row.total_30d_vol)}</td>
-            <td data-label="Del Ratio" class="${delClass}">${row.del.toFixed(2)}x</td>
-            <td data-label="Vol Ratio" class="${volClass}">${row.vol.toFixed(2)}x</td>
-            <td data-label="Trend" class="${trend.cls}">${trend.text}</td>
-            <td data-label="Status">${badge}</td>
-        `;
-    } else {
-        html += `
-            <td data-label="Watch">${favHtml}</td>
-            <td data-label="Symbol" class="symbol-cell">${row.symbol}</td>
-            <td data-label="Conviction">${convHtml}</td>
-            <td data-label="30D Vol" style="font-weight:600">${fmtVol(row.total_30d_vol)}</td>
-            <td data-label="30D Del">${fmtVol(row.total_30d_deliv)}</td>
-            <td data-label="D0 Vol">${row.d0_vol.toLocaleString()}</td>
-            <td data-label="Trend" class="${trend.cls}">${trend.text}</td>
-            <td data-label="Signal">${badge}</td>
-        `;
-    }
-
-    tr.innerHTML = html;
-    return tr;
-}
-
-// Sorting logic
+// ── Sorting ───────────────────────────────────────────────────────────────
 function initSorting() {
     document.querySelectorAll('th.sortable').forEach(th => {
         th.addEventListener('click', () => {
             const col = th.getAttribute('data-sort');
-            if (sortCol === col) sortAsc = !sortAsc;
-            else {
-                sortCol = col;
-                sortAsc = (col === 'symbol') ? true : false;
-            }
-
-            document.querySelectorAll('th.sortable i').forEach(i => i.className = 'ri-arrow-up-down-line');
-            th.querySelector('i').className = sortAsc ? 'ri-arrow-up-line' : 'ri-arrow-down-line';
-
-            renderDetailedTable();
+            sortAsc = (sortCol === col) ? !sortAsc : false;
+            sortCol = col;
+            document.querySelectorAll('th.sortable i').forEach(i => i.className = 'ri-arrow-up-down-line ms-1 opacity-50');
+            th.querySelector('i').className = `${sortAsc ? 'ri-arrow-up-line' : 'ri-arrow-down-line'} ms-1`;
+            renderListView();
         });
     });
 }
 
-function animateValue(obj, start, end, duration) {
-    let startTimestamp = null;
-    const step = (timestamp) => {
-        if (!startTimestamp) startTimestamp = timestamp;
-        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-        obj.innerHTML = Math.floor(progress * (end - start) + start);
-        if (progress < 1) window.requestAnimationFrame(step);
+// ── Animated counter ──────────────────────────────────────────────────────
+function animateCount(el, from, to, dur) {
+    if (!el) return;
+    let start = null;
+    const tick = ts => {
+        if (!start) start = ts;
+        const p = Math.min((ts - start) / dur, 1);
+        el.textContent = Math.floor(p * (to - from) + from);
+        if (p < 1) requestAnimationFrame(tick);
     };
-    window.requestAnimationFrame(step);
+    requestAnimationFrame(tick);
 }
