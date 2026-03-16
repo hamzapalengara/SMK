@@ -1,9 +1,11 @@
-<div class="d-flex align-items-center justify-content-between py-3 mb-2">
+<div
+    class="d-flex align-items-start align-items-sm-center justify-content-between pt-3 pb-2 mb-2 border-bottom border-secondary page-header">
     <div>
         <h1 class="page-title mb-0" id="page-title">Market Overview</h1>
-        <p class="text-secondary mb-0 small" id="last-updated">Fetching latest market data...</p>
+        <p class="text-secondary mb-0 mt-1" style="font-size:12px;" id="last-updated">Fetching latest market data...</p>
     </div>
-    <button class="btn btn-sm btn-outline-secondary d-flex align-items-center gap-2" id="refresh-btn">
+    <button class="btn btn-sm d-flex align-items-center gap-2 flex-shrink-0 ms-3" id="refresh-btn"
+        style="background:var(--smk-surface);border:1px solid var(--smk-border);color:#94a3b8;font-size:13px;">
         <i class="ri-refresh-line"></i>
         <span class="d-none d-sm-inline">Refresh</span>
     </button>

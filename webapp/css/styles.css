@@ -57,17 +57,29 @@ h6 {
 
 /* ── App Shell ── */
 #app-shell {
-    display: flex;
     min-height: 100vh;
     position: relative;
 }
 
+#layout-sidebar {
+    /* The sidebar inside is position:fixed — this wrapper must not consume space */
+    display: contents;
+}
+
 #page-wrapper {
-    flex: 1;
+    width: 100%;
     display: flex;
     flex-direction: column;
     min-width: 0;
 }
+
+/* Desktop: push page right to make room for the fixed sidebar */
+@media (min-width: 992px) {
+    #page-wrapper {
+        margin-left: var(--smk-sidebar-w);
+    }
+}
+
 
 /* ── Desktop Sidebar ── */
 .smk-sidebar {
@@ -83,11 +95,6 @@ h6 {
     overflow-y: auto;
 }
 
-@media (min-width: 992px) {
-    #page-wrapper {
-        margin-left: var(--smk-sidebar-w);
-    }
-}
 
 /* ── Brand ── */
 .brand-icon {

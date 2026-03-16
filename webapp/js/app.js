@@ -56,8 +56,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         fetchData().finally(() => { icon.className = 'ri-refresh-line'; });
     });
 
-    // 6. Search
-    ui.searchInput.addEventListener('input', renderListView);
+    // 6. Search (guard against partial not having input)
+    if (ui.searchInput) {
+        ui.searchInput.addEventListener('input', renderListView);
+    }
 
     // 7. Fetch data
     fetchData();
