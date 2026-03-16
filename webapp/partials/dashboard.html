@@ -1,0 +1,88 @@
+<div id="view-dashboard" class="view-section active">
+    <!-- KPI Grid -->
+    <div class="kpi-grid">
+        <div class="kpi-card glass-panel">
+            <div class="kpi-icon blue"><i class="ri-database-2-line"></i></div>
+            <div class="kpi-data">
+                <h3>Total Tracked</h3>
+                <div class="kpi-value" id="kpi-total">--</div>
+            </div>
+        </div>
+
+        <div class="kpi-card glass-panel">
+            <div class="kpi-icon green kpi-pulse"><i class="ri-flashlight-fill"></i></div>
+            <div class="kpi-data">
+                <h3>Active Signals</h3>
+                <div class="kpi-value" id="kpi-active">--</div>
+            </div>
+        </div>
+
+        <div class="kpi-card glass-panel">
+            <div class="kpi-icon orange"><i class="ri-target-line"></i></div>
+            <div class="kpi-data">
+                <h3>Near Threshold</h3>
+                <div class="kpi-value" id="kpi-near">--</div>
+            </div>
+        </div>
+
+        <div class="kpi-card glass-panel">
+            <div class="kpi-icon purple"><i class="ri-bar-chart-grouped-line"></i></div>
+            <div class="kpi-data">
+                <h3>Vol Strong</h3>
+                <div class="kpi-value" id="kpi-vol">--</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row -->
+    <div class="charts-row mt-8">
+        <div class="chart-container glass-panel">
+            <div class="chart-header">
+                <h3>Highest Volume Stocks (30-Day)</h3>
+            </div>
+            <canvas id="chartVol30"></canvas>
+        </div>
+        <div class="chart-container glass-panel">
+            <div class="chart-header">
+                <h3>Composite Signal Score (Del × Vol)</h3>
+            </div>
+            <canvas id="chartScore"></canvas>
+        </div>
+    </div>
+
+    <div class="chart-container glass-panel mt-8 full-width-chart">
+        <div class="chart-header">
+            <h3>Volume Momentum (Change % vs Prior Day)</h3>
+        </div>
+        <canvas id="chartMomentum"></canvas>
+    </div>
+
+    <!-- Top Ranked Signals -->
+    <div class="section-header mt-8">
+        <h2>Top Ranked Active Signals</h2>
+        <p>Ranked by 30-Day Traded Volume</p>
+    </div>
+
+    <div class="glass-panel table-container">
+        <table class="data-table" id="dashboard-table">
+            <thead>
+                <tr>
+                    <th>Fav</th>
+                    <th>Symbol</th>
+                    <th>Conviction</th>
+                    <th>30D Vol</th>
+                    <th>30D Del</th>
+                    <th>D0 Vol</th>
+                    <th>Trend</th>
+                    <th>Signal</th>
+                </tr>
+            </thead>
+            <tbody id="dashboard-table-body">
+                <!-- Populated by JS -->
+                <tr>
+                    <td colspan="8" class="text-center loading-text">Loading signals...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>

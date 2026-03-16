@@ -34,6 +34,7 @@ Write-Host "-> Deploying WebApp to $REMOTE_WEB_ROOT..." -ForegroundColor Yellow
 scp -P $SSH_PORT .\webapp\index.html "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/"
 scp -P $SSH_PORT -r .\webapp\css "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/"
 scp -P $SSH_PORT -r .\webapp\js "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/"
+scp -P $SSH_PORT -r .\webapp\partials "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/"
 Write-Host "[OK] WebApp deployed successfully." -ForegroundColor Green
 Write-Host ""
 
@@ -55,8 +56,8 @@ Write-Host "[OK] Backend deployed successfully." -ForegroundColor Green
 Write-Host ""
 
 # 4. FIX PERMISSIONS (HOSTINGER SCP QUIRK)
-Write-Host "-> Fixing CSS/JS directory permissions (chmod 755)..." -ForegroundColor Yellow
-ssh -p $SSH_PORT $SSH_ADDRESS "chmod 755 ${REMOTE_WEB_ROOT}/css && chmod 755 ${REMOTE_WEB_ROOT}/js"
+Write-Host "-> Fixing Directory Permissions (chmod 755)..." -ForegroundColor Yellow
+ssh -p $SSH_PORT $SSH_ADDRESS "chmod 755 ${REMOTE_WEB_ROOT}/css && chmod 755 ${REMOTE_WEB_ROOT}/js && chmod 755 ${REMOTE_WEB_ROOT}/partials"
 Write-Host "[OK] Permissions fixed." -ForegroundColor Green
 Write-Host ""
 

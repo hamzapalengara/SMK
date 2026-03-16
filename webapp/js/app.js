@@ -9,14 +9,14 @@ let sortCol = 'total_30d_vol';
 let sortAsc = false;
 let watchlist = JSON.parse(localStorage.getItem('smk_watchlist') || '[]');
 
-window.toggleWatchlist = function(symbol) {
-    if(watchlist.includes(symbol)) {
+window.toggleWatchlist = function (symbol) {
+    if (watchlist.includes(symbol)) {
         watchlist = watchlist.filter(s => s !== symbol);
     } else {
         watchlist.push(symbol);
     }
     localStorage.setItem('smk_watchlist', JSON.stringify(watchlist));
-    if(currentView === 'dashboard') renderDashboard();
+    if (currentView === 'dashboard') renderDashboard();
     else renderDetailedTable();
 };
 
@@ -25,35 +25,26 @@ let chartVol30Instance = null;
 let chartScoreInstance = null;
 let chartMomentumInstance = null;
 
-// DOM Elements
-const ui = {
-    apiStatus: document.getElementById('api-status'),
-    statusDot: document.querySelector('.status-dot'),
-    lastUpdated: document.getElementById('last-updated'),
-    btnRefresh: document.getElementById('refresh-btn'),
+// DOM Elements - Set after HTML is dynamically loaded
+let ui = {};
 
-    // KPIs
-    kpiTotal: document.getElementById('kpi-total'),
-    kpiActive: document.getElementById('kpi-active'),
-    kpiNear: document.getElementById('kpi-near'),
-    kpiVol: document.getElementById('kpi-vol'),
+// Initialize App Architecture
+document.addEventListener('DOMContentLoaded', async () => {
+    // 1. Load HTML Partials Dynamically
+    await loadComponent('layout-sidebar', 'partials/sidebar.html');
+    await loadComponent('layout-header', 'partials/header.html');
+    await loadComponent('layout-view-dashboard', 'partials/dashboard.html');
+    await loadComponent('layout-view-generic', 'partials/table.html');
 
-    // Tables
-    dashboardBody: document.getElementById('dashboard-table-body'),
-    detailedBody: document.getElementById('detailed-table-body'),
-    searchInput: document.getElementById('table-search'),
+    // 2. Bind DOM Elements now that they exist
+    bindUIElements();
 
-    // Title
-    pageTitle: document.getElementById('page-title')
-};
-
-// Initialize
-document.addEventListener('DOMContentLoaded', () => {
-    // Configure Chart.js defaults for dark theme
+    // 3. Configure Chart.js defaults
     Chart.defaults.color = '#94a3b8';
     Chart.defaults.font.family = "'Inter', sans-serif";
     Chart.defaults.scale.grid.color = 'rgba(255, 255, 255, 0.05)';
 
+    // 4. Start Logic
     initNavigation();
     initSorting();
 
@@ -64,9 +55,37 @@ document.addEventListener('DOMContentLoaded', () => {
 
     ui.searchInput.addEventListener('input', renderDetailedTable);
 
-    // Initial fetch
+    // Initial API fetch
     fetchData();
 });
+
+// HTML Loader Helper
+async function loadComponent(targetId, path) {
+    try {
+        const response = await fetch(path);
+        const html = await response.text();
+        document.getElementById(targetId).innerHTML = html;
+    } catch (err) {
+        console.error(`Failed to load component ` + path, err);
+    }
+}
+
+function bindUIElements() {
+    ui = {
+        apiStatus: document.getElementById('api-status'),
+        statusDot: document.querySelector('.status-dot'),
+        lastUpdated: document.getElementById('last-updated'),
+        btnRefresh: document.getElementById('refresh-btn'),
+        kpiTotal: document.getElementById('kpi-total'),
+        kpiActive: document.getElementById('kpi-active'),
+        kpiNear: document.getElementById('kpi-near'),
+        kpiVol: document.getElementById('kpi-vol'),
+        dashboardBody: document.getElementById('dashboard-table-body'),
+        detailedBody: document.getElementById('detailed-table-body'),
+        searchInput: document.getElementById('table-search'),
+        pageTitle: document.getElementById('page-title')
+    };
+}
 
 // Navigation Handling
 function initNavigation() {
@@ -361,11 +380,11 @@ function createRowHTML(row, isDetailed, index = 0) {
     const delClass = row.del >= 2.0 ? 'val-high' : (row.del >= 1.0 ? 'val-med' : 'val-low');
     const volClass = row.vol >= 1.5 ? 'val-high' : (row.vol >= 1.0 ? 'val-med' : 'val-low');
     const trend = formatTrend(row.momentum_pct);
-    
+
     let convHtml = `<div class="conviction-meter conv-low"><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i></div>`;
-    if(row.score >= 5.0) {
+    if (row.score >= 5.0) {
         convHtml = `<div class="conviction-meter conv-high"><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i></div>`;
-    } else if(row.score >= 2.0) {
+    } else if (row.score >= 2.0) {
         convHtml = `<div class="conviction-meter conv-med"><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i><i class="ri-fire-fill conv-fire"></i></div>`;
     }
 

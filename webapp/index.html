@@ -28,189 +28,20 @@
 <body>
     <div class="app-container">
         <!-- Sidebar -->
-        <aside class="sidebar">
-            <div class="logo-area">
-                <div class="logo-icon"><i class="ri-pulse-line"></i></div>
-                <div class="logo-text">SMK<span>Screener</span></div>
-            </div>
-
-            <nav class="main-nav">
-                <a href="#" class="nav-item active" data-view="dashboard">
-                    <i class="ri-dashboard-3-line"></i> Dashboard
-                </a>
-                <a href="#" class="nav-item" data-view="watchlist">
-                    <i class="ri-star-line"></i> Watchlist
-                </a>
-                <a href="#" class="nav-item" data-view="signals">
-                    <i class="ri-radar-line"></i> Active Signals
-                </a>
-            </nav>
-
-            <div class="sidebar-footer">
-                <div class="status-indicator">
-                    <div class="status-dot"></div>
-                    <span id="api-status">Connecting API...</span>
-                </div>
-            </div>
-        </aside>
+        <div id="layout-sidebar"></div>
 
         <!-- Main Content -->
         <main class="main-content">
             <!-- Header -->
-            <header class="top-header">
-                <div class="header-left">
-                    <h1 id="page-title">Market Overview</h1>
-                    <p class="subtitle" id="last-updated">Fetching latest market data...</p>
-                </div>
-                <div class="header-right">
-                    <button class="btn btn-primary" id="refresh-btn">
-                        <i class="ri-refresh-line"></i> Refresh
-                    </button>
-                    <button class="btn btn-accent" id="dash-trigger-btn" style="display:none;">
-                    </button>
-                </div>
-            </header>
+            <div id="layout-header"></div>
 
-            <!-- Dashboard View -->
-            <div id="view-dashboard" class="view-section active">
-
-                <!-- KPI Grid -->
-                <div class="kpi-grid">
-                    <div class="kpi-card glass-panel">
-                        <div class="kpi-icon blue"><i class="ri-database-2-line"></i></div>
-                        <div class="kpi-data">
-                            <h3>Total Tracked</h3>
-                            <div class="kpi-value" id="kpi-total">--</div>
-                        </div>
-                    </div>
-
-                    <div class="kpi-card glass-panel">
-                        <div class="kpi-icon green kpi-pulse"><i class="ri-flashlight-fill"></i></div>
-                        <div class="kpi-data">
-                            <h3>Active Signals</h3>
-                            <div class="kpi-value" id="kpi-active">--</div>
-                        </div>
-                    </div>
-
-                    <div class="kpi-card glass-panel">
-                        <div class="kpi-icon orange"><i class="ri-target-line"></i></div>
-                        <div class="kpi-data">
-                            <h3>Near Threshold</h3>
-                            <div class="kpi-value" id="kpi-near">--</div>
-                        </div>
-                    </div>
-
-                    <div class="kpi-card glass-panel">
-                        <div class="kpi-icon purple"><i class="ri-bar-chart-grouped-line"></i></div>
-                        <div class="kpi-data">
-                            <h3>Vol Strong</h3>
-                            <div class="kpi-value" id="kpi-vol">--</div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Charts Row -->
-                <div class="charts-row mt-8">
-                    <div class="chart-container glass-panel">
-                        <div class="chart-header">
-                            <h3>Highest Volume Stocks (30-Day)</h3>
-                        </div>
-                        <canvas id="chartVol30"></canvas>
-                    </div>
-                    <div class="chart-container glass-panel">
-                        <div class="chart-header">
-                            <h3>Composite Signal Score (Del × Vol)</h3>
-                        </div>
-                        <canvas id="chartScore"></canvas>
-                    </div>
-                </div>
-
-                <div class="chart-container glass-panel mt-8 full-width-chart">
-                    <div class="chart-header">
-                        <h3>Volume Momentum (Change % vs Prior Day)</h3>
-                    </div>
-                    <canvas id="chartMomentum"></canvas>
-                </div>
-
-                <!-- Top Ranked Signals -->
-                <div class="section-header mt-8">
-                    <h2>Top Ranked Active Signals</h2>
-                    <p>Ranked by 30-Day Traded Volume</p>
-                </div>
-
-                <div class="glass-panel table-container">
-                    <table class="data-table" id="dashboard-table">
-                        <thead>
-                            <tr>
-                                <th>Fav</th>
-                                <th>Symbol</th>
-                                <th>Conviction</th>
-                                <th>30D Vol</th>
-                                <th>30D Del</th>
-                                <th>D0 Vol</th>
-                                <th>Trend</th>
-                                <th>Signal</th>
-                            </tr>
-                        </thead>
-                        <tbody id="dashboard-table-body">
-                            <!-- Populated by JS -->
-                            <tr>
-                                <td colspan="8" class="text-center loading-text">Loading signals...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-
-            </div>
-
-            <!-- Generic Table View (used for other tabs) -->
-            <div id="view-generic" class="view-section hidden">
-
-                <div class="educational-banner hidden" id="edu-banner">
-                    <div class="edu-icon"><i class="ri-lightbulb-flash-line"></i></div>
-                    <div class="edu-text">
-                        <h4 id="edu-title">Why this matters</h4>
-                        <p id="edu-desc">Institutions are taking heavy delivery of these stocks compared to the last 30
-                            days. This smart-money accumulation often precedes a breakout.</p>
-                    </div>
-                </div>
-
-                <div class="glass-panel table-container full-height">
-                    <div class="table-toolbar">
-                        <div class="search-box">
-                            <i class="ri-search-line"></i>
-                            <input type="text" id="table-search" placeholder="Search symbol...">
-                        </div>
-                    </div>
-                    <table class="data-table" id="detailed-table">
-                        <thead>
-                            <tr>
-                                <th>Fav</th>
-                                <th class="sortable" data-sort="symbol">Symbol <i class="ri-arrow-up-down-line"></i>
-                                </th>
-                                <th class="sortable" data-sort="score">Conviction <i class="ri-arrow-down-line"></i>
-                                </th>
-                                <th class="sortable" data-sort="total_30d_vol">30D Vol <i
-                                        class="ri-arrow-up-down-line"></i></th>
-                                <th class="sortable" data-sort="del">Del Ratio <i class="ri-arrow-up-down-line"></i>
-                                </th>
-                                <th class="sortable" data-sort="vol">Vol Ratio <i class="ri-arrow-up-down-line"></i>
-                                </th>
-                                <th>Trend</th>
-                                <th>Status</th>
-                            </tr>
-                        </thead>
-                        <tbody id="detailed-table-body">
-                            <!-- Populated by JS -->
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
+            <!-- Views -->
+            <div id="layout-view-dashboard"></div>
+            <div id="layout-view-generic"></div>
         </main>
     </div>
 
-    <!-- Scripts -->
+    <!-- Main Module Script -->
     <script src="js/app.js"></script>
 </body>
 
