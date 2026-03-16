@@ -31,10 +31,13 @@ Write-Host ""
 
 # 1. DEPLOY WEB APP (FRONTEND)
 Write-Host "-> Deploying WebApp to $REMOTE_WEB_ROOT..." -ForegroundColor Yellow
-scp -P $SSH_PORT .\webapp\index.html "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/"
-scp -P $SSH_PORT -r .\webapp\css "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/"
-scp -P $SSH_PORT -r .\webapp\js "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/"
-scp -P $SSH_PORT -r .\webapp\partials "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/"
+scp -P $SSH_PORT .\webapp\index.html    "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/"
+scp -P $SSH_PORT .\webapp\css\styles.css  "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/css/styles.css"
+scp -P $SSH_PORT .\webapp\js\app.js       "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/js/app.js"
+scp -P $SSH_PORT .\webapp\partials\sidebar.html   "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/partials/sidebar.html"
+scp -P $SSH_PORT .\webapp\partials\header.html    "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/partials/header.html"
+scp -P $SSH_PORT .\webapp\partials\dashboard.html "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/partials/dashboard.html"
+scp -P $SSH_PORT .\webapp\partials\table.html     "${SSH_ADDRESS}:${REMOTE_WEB_ROOT}/partials/table.html"
 Write-Host "[OK] WebApp deployed successfully." -ForegroundColor Green
 Write-Host ""
 
