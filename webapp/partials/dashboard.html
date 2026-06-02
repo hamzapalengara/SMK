@@ -1,128 +1,723 @@
-<div id="view-dashboard" class="view-section active">
+<div id="view-signals" class="view-section hidden">
 
-    <!-- KPI Cards (2-col on mobile, 4-col on desktop) -->
-    <div class="row g-3 mb-4">
-        <div class="col-6 col-lg-3">
-            <div class="kpi-card h-100">
-                <div class="kpi-icon-wrap kpi-blue">
-                    <i class="ri-database-2-line"></i>
-                </div>
-                <div>
-                    <div class="kpi-label">Total Tracked</div>
-                    <div class="kpi-value" id="kpi-total">--</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-lg-3">
-            <div class="kpi-card h-100 kpi-glow">
-                <div class="kpi-icon-wrap kpi-green">
-                    <i class="ri-flashlight-fill"></i>
-                </div>
-                <div>
-                    <div class="kpi-label">Active Signals</div>
-                    <div class="kpi-value text-success" id="kpi-active">--</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-lg-3">
-            <div class="kpi-card h-100">
-                <div class="kpi-icon-wrap kpi-orange">
-                    <i class="ri-target-line"></i>
-                </div>
-                <div>
-                    <div class="kpi-label">Near Threshold</div>
-                    <div class="kpi-value text-warning" id="kpi-near">--</div>
-                </div>
-            </div>
-        </div>
-        <div class="col-6 col-lg-3">
-            <div class="kpi-card h-100">
-                <div class="kpi-icon-wrap kpi-purple">
-                    <i class="ri-bar-chart-2-line"></i>
-                </div>
-                <div>
-                    <div class="kpi-label">Vol Strong</div>
-                    <div class="kpi-value text-info" id="kpi-vol">--</div>
-                </div>
-            </div>
-        </div>
+    <!-- ── Filter KPI Ribbon ── -->
+    <div class="kpi-ribbon" id="filter-ribbon">
+        <button class="kpi-ribbon-item" data-filter="active">
+            <span class="kpi-ribbon-val kpi-green" id="kpi-active">--</span>
+            <span class="kpi-ribbon-label">Active Buy</span>
+        </button>
+        <div class="kpi-ribbon-divider"></div>
+        <button class="kpi-ribbon-item" data-filter="distribute">
+            <span class="kpi-ribbon-val kpi-red" id="kpi-distribute">--</span>
+            <span class="kpi-ribbon-label">Active Sell</span>
+        </button>
+        <div class="kpi-ribbon-divider"></div>
+        <button class="kpi-ribbon-item" data-filter="near">
+            <span class="kpi-ribbon-val kpi-orange" id="kpi-near">--</span>
+            <span class="kpi-ribbon-label">Watching</span>
+        </button>
+        <div class="kpi-ribbon-divider"></div>
+        <button class="kpi-ribbon-item" data-filter="vol">
+            <span class="kpi-ribbon-val kpi-blue" id="kpi-vol">--</span>
+            <span class="kpi-ribbon-label">Vol Alert</span>
+        </button>
     </div>
 
-    <!-- Charts: side by side on desktop, stacked on mobile -->
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-lg-6">
-            <div class="smk-card p-3 h-100">
-                <div class="chart-label mb-2">
-                    <i class="ri-bar-chart-fill text-danger me-1"></i>
-                    Top Volume Stocks (30-Day)
-                </div>
-                <div class="chart-wrap">
-                    <canvas id="chartVol30"></canvas>
-                </div>
-            </div>
-        </div>
-        <div class="col-12 col-lg-6">
-            <div class="smk-card p-3 h-100">
-                <div class="chart-label mb-2">
-                    <i class="ri-fire-fill text-warning me-1"></i>
-                    Conviction Score (Del × Vol)
-                </div>
-                <div class="chart-wrap">
-                    <canvas id="chartScore"></canvas>
-                </div>
-            </div>
-        </div>
+    <!-- ── Search + Index + Sector Filters (single row) ── -->
+    <div class="input-group smk-search mb-2">
+        <span class="input-group-text"><i class="ri-search-line"></i></span>
+        <input type="text" class="form-control" id="table-search" placeholder="Search symbol…">
+        <select id="index-filter" class="form-select smk-index-select">
+            <option value="all">All Index</option>
+            <option value="N50">Nifty 50</option>
+            <option value="NXT50">Next 50</option>
+            <option value="MIDCAP">Midcap 150</option>
+            <option value="SMLCAP">Smallcap 250</option>
+            <option value="N500" selected>Nifty 500</option>
+            <option value="OTHER">Other</option>
+        </select>
+        <select id="sector-filter" class="form-select smk-sector-select">
+            <option value="all">All Sectors</option>
+        </select>
     </div>
 
-    <div class="row g-3 mb-4">
-        <div class="col-12">
-            <div class="smk-card p-3">
-                <div class="chart-label mb-2">
-                    <i class="ri-pulse-line text-info me-1"></i>
-                    Volume Momentum (Today vs Yesterday %)
-                </div>
-                <div class="chart-wrap chart-wide">
-                    <canvas id="chartMomentum"></canvas>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Top Active Signals Table -->
-    <div class="section-heading mb-3">
-        <span class="badge badge-signal me-2">LIVE</span>
-        <strong>Today's Top Active Signals</strong>
-        <span class="text-secondary small ms-2">Ranked by 30-Day Volume</span>
-    </div>
-
-    <!-- Mobile: Stack Cards -->
-    <div id="dashboard-cards" class="d-lg-none"></div>
-
-    <!-- Desktop: Table -->
-    <div class="smk-card d-none d-lg-block">
-        <div class="table-responsive">
-            <table class="table table-dark table-hover smk-table mb-0" id="dashboard-table">
+    <!-- ── Panel: List ── -->
+    <div id="panel-list" class="dashboard-panel active">
+        <!-- Mobile rows -->
+        <div class="smk-card d-lg-none" id="signals-rows"></div>
+        <!-- Desktop table -->
+        <div class="smk-card d-none d-lg-block">
+            <table class="smk-table w-100">
                 <thead>
                     <tr>
-                        <th class="ps-3">Watch</th>
-                        <th>Symbol</th>
-                        <th>Conviction</th>
-                        <th>30D Volume</th>
-                        <th>30D Delivery</th>
-                        <th>Today's Vol</th>
-                        <th>Momentum</th>
-                        <th class="pe-3">Signal</th>
+                        <th class="ps-col">★</th>
+                        <th class="sortable" data-sort="symbol">Symbol <i class="ri-arrow-up-down-line" style="opacity:0.35;font-size:10px"></i></th>
+                        <th class="sortable" data-sort="score">Conviction <i class="ri-arrow-up-down-line" style="opacity:0.35;font-size:10px"></i></th>
+                        <th class="sortable" data-sort="total_30d_vol">30D Volume <i class="ri-arrow-up-down-line" style="opacity:0.35;font-size:10px"></i></th>
+                        <th class="sortable" data-sort="del">Del Ratio <i class="ri-arrow-up-down-line" style="opacity:0.35;font-size:10px"></i></th>
+                        <th class="sortable" data-sort="momentum_pct">Momentum <i class="ri-arrow-up-down-line" style="opacity:0.35;font-size:10px"></i></th>
+                        <th>LTP</th>
+                        <th>Entry</th>
+                        <th>Stop Loss</th>
+                        <th>Target</th>
+                        <th class="pe-col">Status</th>
                     </tr>
                 </thead>
-                <tbody id="dashboard-table-body">
+                <tbody id="signals-table-body">
                     <tr>
-                        <td colspan="8" class="text-center py-5 text-secondary">
-                            <i class="ri-loader-4-line ri-spin fs-3"></i>
-                            <div class="mt-2">Loading signals...</div>
+                        <td colspan="10" class="empty-state">
+                            <i class="ri-loader-4-line ri-spin"></i>
+                            <div>Loading…</div>
                         </td>
                     </tr>
                 </tbody>
             </table>
         </div>
+    </div>
+
+
+</div>
+
+<!-- ── Intraday View ── -->
+<div id="view-intraday" class="view-section active">
+
+    <!-- Sub-toggle: ORB Signals | SI Breakouts — always on top -->
+    <div class="view-toggle-pill subtle mb-3" id="intraday-sub-toggle">
+        <button class="view-toggle-btn active" data-intraday-panel="intraday-orb-panel">
+            <i class="ri-flashlight-line"></i> ORB Signals
+        </button>
+        <button class="view-toggle-btn" data-intraday-panel="intraday-si-panel">
+            <i class="ri-building-line"></i> SI Signals
+        </button>
+    </div>
+
+    <!-- KPI ribbon — ORB -->
+    <div class="kpi-ribbon" id="kpi-orb-ribbon">
+        <div class="kpi-ribbon-item" style="cursor:default">
+            <span class="kpi-ribbon-val kpi-red" id="kpi-intraday-count">--</span>
+            <span class="kpi-ribbon-label">Signals Today</span>
+        </div>
+        <div class="kpi-ribbon-divider"></div>
+        <div class="kpi-ribbon-item" style="cursor:default">
+            <span class="kpi-ribbon-val kpi-orange" id="kpi-intraday-sectors">--</span>
+            <span class="kpi-ribbon-label">Sectors Hit</span>
+        </div>
+        <div class="kpi-ribbon-divider"></div>
+        <div class="kpi-ribbon-item" style="cursor:default">
+            <span class="kpi-ribbon-val" id="kpi-intraday-time" style="font-size:13px;color:var(--smk-text-2)">—</span>
+            <span class="kpi-ribbon-label">Last Signal</span>
+        </div>
+    </div>
+
+    <!-- KPI ribbon — SI -->
+    <div class="kpi-ribbon" id="kpi-si-ribbon" style="display:none">
+        <div class="kpi-ribbon-item" style="cursor:default">
+            <span class="kpi-ribbon-val kpi-green" id="kpi-si-count">--</span>
+            <span class="kpi-ribbon-label">SI Signals</span>
+        </div>
+        <div class="kpi-ribbon-divider"></div>
+        <div class="kpi-ribbon-item" style="cursor:default">
+            <span class="kpi-ribbon-val kpi-orange" id="kpi-si-sectors">--</span>
+            <span class="kpi-ribbon-label">Sectors Hit</span>
+        </div>
+        <div class="kpi-ribbon-divider"></div>
+        <div class="kpi-ribbon-item" style="cursor:default">
+            <span class="kpi-ribbon-val kpi-blue" id="kpi-si-best-rr">--</span>
+            <span class="kpi-ribbon-label">Best R:R</span>
+        </div>
+    </div>
+
+    <!-- ── ORB Panel (existing signals) ── -->
+    <div id="intraday-orb-panel">
+        <!-- Search + Index + Sector Filters -->
+        <div class="input-group smk-search mb-2">
+            <span class="input-group-text"><i class="ri-search-line"></i></span>
+            <input type="text" class="form-control" id="intraday-search" placeholder="Search symbol…">
+            <select id="intraday-index-filter" class="form-select smk-index-select">
+                <option value="all">All Index</option>
+                <option value="N50">Nifty 50</option>
+                <option value="NXT50">Next 50</option>
+                <option value="MIDCAP">Midcap 150</option>
+                <option value="SMLCAP">Smallcap 250</option>
+                <option value="N500" selected>Nifty 500</option>
+                <option value="OTHER">Other</option>
+            </select>
+            <select id="intraday-sector-filter" class="form-select smk-sector-select">
+                <option value="all">All Sectors</option>
+            </select>
+        </div>
+
+        <!-- Mobile rows -->
+        <div class="smk-card d-lg-none" id="intraday-rows">
+            <div class="empty-state"><i class="ri-loader-4-line ri-spin"></i><div>Loading…</div></div>
+        </div>
+
+        <!-- Desktop table -->
+        <div class="smk-card d-none d-lg-block">
+            <table class="smk-table w-100">
+                <thead>
+                    <tr>
+                        <th>Symbol</th>
+                        <th>Sector</th>
+                        <th>Time</th>
+                        <th>LTP</th>
+                        <th>Vol Ratio</th>
+                        <th>Entry</th>
+                        <th>Stop Loss</th>
+                        <th>Target</th>
+                        <th class="pe-col">Type</th>
+                    </tr>
+                </thead>
+                <tbody id="intraday-table-body">
+                    <tr><td colspan="9" class="empty-state"><i class="ri-loader-4-line ri-spin"></i><div>Loading…</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── SI Panel (swing-intraday breakouts) ── -->
+    <div id="intraday-si-panel" style="display:none">
+        <!-- Search -->
+        <div class="input-group smk-search mb-2">
+            <span class="input-group-text"><i class="ri-search-line"></i></span>
+            <input type="text" class="form-control" id="si-search" placeholder="Search symbol…">
+        </div>
+
+        <!-- Mobile rows -->
+        <div class="smk-card d-lg-none" id="si-rows">
+            <div class="empty-state"><i class="ri-loader-4-line ri-spin"></i><div>Loading…</div></div>
+        </div>
+
+        <!-- Desktop table -->
+        <div class="smk-card d-none d-lg-block">
+            <table class="smk-table w-100" style="font-size:12px">
+                <thead>
+                    <tr>
+                        <th>Symbol</th>
+                        <th>Sector</th>
+                        <th title="Key level: prev high (breakout) or prev low (breakdown)">Key Level</th>
+                        <th title="09:30 close price">Close</th>
+                        <th title="% beyond key level">% From</th>
+                        <th title="Delivery ratio from stock_signals">Del Ratio</th>
+                        <th title="EOD volume surge: last 10min vs prior 20 bars">Vol EOD</th>
+                        <th title="Entry price">Entry</th>
+                        <th title="Stop loss">Stop</th>
+                        <th title="Target (entry ± 2×ATR)">Target</th>
+                        <th title="Risk:Reward ratio">R:R</th>
+                        <th class="pe-col">Type</th>
+                    </tr>
+                </thead>
+                <tbody id="si-table-body">
+                    <tr><td colspan="12" class="empty-state"><i class="ri-loader-4-line ri-spin"></i><div>Loading…</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- ── Scanner View ── -->
+<div id="view-scanner" class="view-section hidden">
+
+    <!-- Sub-toggle: Intraday | Swing -->
+    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+        <div class="view-toggle-pill subtle" id="scanner-toggle">
+            <button class="view-toggle-btn active" data-scanner-panel="scanner-intraday">
+                <i class="ri-flashlight-line"></i> Intraday
+            </button>
+            <button class="view-toggle-btn" data-scanner-panel="scanner-swing">
+                <i class="ri-radar-line"></i> Swing
+            </button>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+            <a id="scanner-csv-link" href="#" class="btn btn-sm btn-outline-secondary" download>
+                <i class="ri-download-2-line"></i> CSV
+            </a>
+            <button class="btn btn-sm btn-outline-secondary" id="scanner-filter-btn" onclick="toggleFilterPanel(event)">
+                <i class="ri-filter-3-line"></i> Filter
+            </button>
+            <div class="position-relative">
+                <button class="btn btn-sm btn-outline-secondary" id="scanner-col-btn" onclick="toggleScannerColPanel(event)">
+                    <i class="ri-layout-column-line"></i> Columns
+                </button>
+                <div id="scanner-col-panel" style="display:none;position:absolute;right:0;top:calc(100% + 4px);z-index:500;background:var(--smk-surface);border:1px solid var(--smk-border);border-radius:8px;padding:6px 4px;min-width:190px;max-height:380px;overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.15)">
+                    <div id="scanner-col-checkboxes"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="input-group smk-search mb-2">
+        <span class="input-group-text"><i class="ri-search-line"></i></span>
+        <input type="text" class="form-control" id="scanner-search" placeholder="Search symbol…">
+        <select id="scanner-index-filter" class="form-select smk-index-select">
+            <option value="all">All Index</option>
+            <option value="N50">Nifty 50</option>
+            <option value="NXT50">Next 50</option>
+            <option value="MIDCAP">Midcap 150</option>
+            <option value="SMLCAP">Smallcap 250</option>
+            <option value="N500" selected>Nifty 500</option>
+            <option value="OTHER">Other</option>
+        </select>
+        <select id="scanner-sector-filter" class="form-select smk-sector-select">
+            <option value="all">All Sectors</option>
+        </select>
+    </div>
+
+    <!-- Column-level filter panel (toggled by Filter button) -->
+    <div id="scanner-filter-panel" class="smk-filter-panel"></div>
+
+    <!-- Active filter chips -->
+    <div id="scanner-filter-chips" class="smk-filter-chips-row" style="display:none"></div>
+
+    <!-- Quick Filter Presets + Results count -->
+    <div id="scanner-presets-intraday" class="scanner-presets">
+        <button class="scanner-preset-chip active" data-scanner-preset="all">All</button>
+        <button class="scanner-preset-chip preset-green" data-scanner-preset="breakouts"><i class="ri-arrow-up-line"></i> Breakouts</button>
+        <button class="scanner-preset-chip preset-red"   data-scanner-preset="breakdowns"><i class="ri-arrow-down-line"></i> Breakdowns</button>
+        <button class="scanner-preset-chip preset-orange" data-scanner-preset="highvol"><i class="ri-bar-chart-line"></i> High Volume (2x+)</button>
+        <button class="scanner-preset-chip" data-scanner-preset="withsignal"><i class="ri-flashlight-line"></i> Signalled Only</button>
+    </div>
+    <div id="scanner-presets-swing" class="scanner-presets" style="display:none">
+        <button class="scanner-preset-chip active" data-scanner-preset="all">All</button>
+        <button class="scanner-preset-chip preset-green" data-scanner-preset="active"><i class="ri-checkbox-circle-line"></i> Active Signals</button>
+        <button class="scanner-preset-chip preset-green" data-scanner-preset="freshbuy"><i class="ri-arrow-up-circle-line"></i> Fresh BUY</button>
+        <button class="scanner-preset-chip preset-red"   data-scanner-preset="distribute"><i class="ri-arrow-down-circle-line"></i> Distribute</button>
+        <button class="scanner-preset-chip preset-orange" data-scanner-preset="watch"><i class="ri-eye-line"></i> Watch List</button>
+        <button class="scanner-preset-chip" data-scanner-preset="strong"><i class="ri-fire-line"></i> Strong (Del≥2 &amp; Vol≥1.5)</button>
+        <button class="scanner-preset-chip" data-scanner-preset="consolidating"><i class="ri-compress-left-right-line"></i> Consolidating</button>
+    </div>
+    <div id="scanner-results-count" class="scanner-results-count"></div>
+    <div id="scanner-intraday" class="scanner-panel">
+        <div class="smk-card d-lg-none" id="scanner-intraday-rows">
+            <div class="empty-state"><i class="ri-loader-4-line ri-spin"></i><div>Loading…</div></div>
+        </div>
+        <div class="smk-card d-none d-lg-block drag-scroll">
+            <table class="smk-table w-100" style="font-size:12px;min-width:1200px">
+                <thead>
+                    <tr>
+                        <th class="sortable" data-scanner-sort="symbol">Symbol</th>
+                        <th class="sortable scanner-col-sector" data-scanner-sort="sector">Sector</th>
+                        <th class="sortable scanner-col-gap_pct" data-scanner-sort="gap_pct" title="Overnight gap: today open vs yesterday close">Gap%</th>
+                        <th class="sortable scanner-col-prev_close" data-scanner-sort="prev_close" title="Previous day close price">Prev Close</th>
+                        <th class="sortable scanner-col-open_price" data-scanner-sort="open_price" title="Today open (09:20 bar)">Open</th>
+                        <th class="sortable scanner-col-orl" data-scanner-sort="orl" title="Opening range low (09:20–09:25 bars)">ORL</th>
+                        <th class="sortable scanner-col-orh" data-scanner-sort="orh" title="Opening range high (09:20–09:25 bars)">ORH</th>
+                        <th class="sortable scanner-col-close_price" data-scanner-sort="close_price" title="09:30 bar close — signal bar">Close</th>
+                        <th class="sortable scanner-col-vwap" data-scanner-sort="vwap" title="VWAP anchored to open, up to 09:30 bar">VWAP</th>
+                        <th class="sortable scanner-col-pct_from_open" data-scanner-sort="pct_from_open" title="% move from open to 09:30 close">%Open</th>
+                        <th class="sortable scanner-col-volume" data-scanner-sort="volume" title="Raw volume at 09:30 bar">Volume</th>
+                        <th class="sortable scanner-col-avg_volume" data-scanner-sort="avg_volume" title="20-bar historical avg volume">Avg Vol</th>
+                        <th class="sortable scanner-col-volume_ratio" data-scanner-sort="volume_ratio" title="Volume / 20-bar avg (≥1.5x = strong)">Vol Ratio</th>
+                        <th class="scanner-col-c1" title="C1: close vs opening range">C1</th>
+                        <th class="scanner-col-signal_fired">Signal</th>
+                    </tr>
+                </thead>
+                <tbody id="scanner-intraday-body">
+                    <tr><td colspan="15" class="empty-state"><i class="ri-loader-4-line ri-spin"></i><div>Loading…</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Swing Panel -->
+    <div id="scanner-swing" class="scanner-panel" style="display:none">
+        <div class="smk-card d-lg-none" id="scanner-swing-rows">
+            <div class="empty-state"><i class="ri-loader-4-line ri-spin"></i><div>Loading…</div></div>
+        </div>
+        <div class="smk-card d-none d-lg-block drag-scroll">
+            <table class="smk-table w-100" style="font-size:12px;min-width:1600px">
+                <thead>
+                    <tr>
+                        <th class="sortable" data-scanner-sort="symbol">Symbol</th>
+                        <th class="sortable scanner-col-sector" data-scanner-sort="sector">Sector</th>
+                        <th class="sortable scanner-col-avg_del_5" data-scanner-sort="avg_del_5" title="5-day avg delivery quantity (base)">Avg Del 5</th>
+                        <th class="sortable scanner-col-avg_del_30" data-scanner-sort="avg_del_30" title="30-day avg delivery quantity (base)">Avg Del 30</th>
+                        <th class="sortable scanner-col-avg_vol_5" data-scanner-sort="avg_vol_5" title="5-day avg total volume (base)">Avg Vol 5</th>
+                        <th class="sortable scanner-col-avg_vol_30" data-scanner-sort="avg_vol_30" title="30-day avg total volume (base)">Avg Vol 30</th>
+                        <th class="sortable scanner-col-del_ratio" data-scanner-sort="del_ratio" title="Avg delivery (5D) / Avg delivery (30D) — ≥2.0x strong">Del Ratio</th>
+                        <th class="sortable scanner-col-vol_ratio" data-scanner-sort="vol_ratio" title="Avg volume (5D) / Avg volume (30D) — ≥1.5x strong">Vol Ratio</th>
+                        <th class="sortable scanner-col-del_days" data-scanner-sort="del_days_above_5" title="Days in last 5 where delivery > 30D avg (need ≥4)">Del Days</th>
+                        <th class="sortable scanner-col-vol_days" data-scanner-sort="vol_days_above_5" title="Days in last 5 where volume > 30D avg (need ≥4)">Vol Days</th>
+                        <th class="sortable scanner-col-del_pct_ratio" data-scanner-sort="del_pct_ratio" title="Delivery% (5D avg) / Delivery% (30D avg) — ≥1.0 means del% is rising">Del% Ratio</th>
+                        <th class="sortable scanner-col-pct_change_5d" data-scanner-sort="pct_change_5d" title="5-day price change % — near 0 = consolidation">5D Chg%</th>
+                        <th class="sortable scanner-col-atr_ratio" data-scanner-sort="atr_ratio" title="ATR-5 / ATR-20 — <1.0 = price range compressing">ATR Ratio</th>
+                        <th class="sortable scanner-col-sma_slope" data-scanner-sort="sma_20_slope_pct" title="SMA20 slope over 5 days (%) — ≥-5% needed for BUY">SMA Slope</th>
+                        <th class="sortable scanner-col-float_del_pct" data-scanner-sort="float_del_pct" title="Avg delivery (5D) as % of free float — ≥0.15% = meaningful absorption">Float Del%</th>
+                        <th class="sortable scanner-col-free_float" data-scanner-sort="free_float" title="Free float shares (number of publicly tradeable shares)">Free Float</th>
+                        <th class="sortable scanner-col-close_pos" data-scanner-sort="close_position" title="Close position in day range: 1.0=at high, 0.0=at low">Close Pos</th>
+                        <th class="sortable scanner-col-ltp" data-scanner-sort="ltp">LTP</th>
+                        <th class="scanner-col-signal">Signal</th>
+                    </tr>
+                </thead>
+                <tbody id="scanner-swing-body">
+                    <tr><td colspan="19" class="empty-state"><i class="ri-loader-4-line ri-spin"></i><div>Loading…</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- ── Validate View ── -->
+<div id="view-validate" class="view-section hidden">
+
+    <!-- Sub-toggle: Swing | Intraday -->
+    <div class="d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+        <div class="view-toggle-pill subtle" id="validate-toggle">
+            <button class="view-toggle-btn active" data-validate-panel="validate-swing">
+                <i class="ri-bar-chart-2-line"></i> Swing
+            </button>
+            <button class="view-toggle-btn" data-validate-panel="validate-intraday">
+                <i class="ri-flashlight-line"></i> Intraday
+            </button>
+        </div>
+        <div class="d-flex gap-2">
+            <a id="validate-csv-link" href="#" class="btn btn-sm btn-outline-secondary" download>
+                <i class="ri-download-line"></i> Download CSV
+            </a>
+        </div>
+    </div>
+
+    <!-- Swing Validate Panel -->
+    <div id="validate-swing" class="validate-panel">
+        <div class="smk-card mb-2 p-3" style="font-size:12px;color:var(--smk-text-2);line-height:1.7">
+            <div style="font-weight:700;color:var(--smk-text);margin-bottom:6px">How Swing Signals Work — All 9 conditions must pass:</div>
+            <!-- Threshold note -->
+            <div style="background:#fefce8;border:1px solid #fde68a;border-radius:6px;padding:6px 10px;margin-bottom:8px;font-size:11px;color:#92400e">
+                <strong>Thresholds vary by index bucket</strong> — larger caps are held to a lower bar (more liquid, so smaller ratio is meaningful):
+                &nbsp;&nbsp;
+                <strong>N50 / NXT50:</strong> Del ≥ 1.5x, Vol ≥ 1.3x
+                &nbsp;&nbsp;|&nbsp;&nbsp;
+                <strong>MIDCAP:</strong> Del ≥ 2.0x, Vol ≥ 1.5x
+                &nbsp;&nbsp;|&nbsp;&nbsp;
+                <strong>SMLCAP / N500:</strong> Del ≥ 2.5x, Vol ≥ 2.0x
+                &nbsp;&nbsp;|&nbsp;&nbsp;
+                <strong>OTHER:</strong> Del ≥ 3.0x, Vol ≥ 2.0x
+            </div>
+            <div class="row g-2">
+                <div class="col-12 col-md-6">
+                    <span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C1</span>
+                    <strong> Delivery Ratio ≥ bucket threshold</strong> — 5-day avg delivery ÷ 30-day avg delivery
+                    <br><span style="color:var(--smk-text-3);font-size:11px">Shows institutional accumulation: recent delivery elevated vs baseline</span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C2</span>
+                    <strong> Volume Ratio ≥ bucket threshold</strong> — 5-day avg volume ÷ 30-day avg volume
+                    <br><span style="color:var(--smk-text-3);font-size:11px">Confirms buying activity: recent volume elevated vs baseline</span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C3</span>
+                    <strong> Delivery Consistency ≥ 4/5 days</strong> — At least 4 of last 5 days had delivery above 30-day avg
+                    <br><span style="color:var(--smk-text-3);font-size:11px">Filters out single-day delivery spikes — must be persistently sustained</span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C4</span>
+                    <strong> Volume Consistency ≥ 4/5 days</strong> — At least 4 of last 5 days had volume above 30-day avg
+                    <br><span style="color:var(--smk-text-3);font-size:11px">Filters out single-day volume spikes — must be persistently sustained</span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C5</span>
+                    <strong> Price Consolidation — 5-day move &lt; ±4%</strong>
+                    <br><span style="color:var(--smk-text-3);font-size:11px">Excludes stocks that already spiked or dumped — catches accumulation before the move, not after</span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C6</span>
+                    <strong> Delivery Quality Rising — del_pct_ratio ≥ 1.0</strong>
+                    <br><span style="color:var(--smk-text-3);font-size:11px">5-day avg delivery % of traded vol ≥ 30-day avg — confirms delivery proportion trending up, not just volume</span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C7</span>
+                    <strong> ATR Compression — 5-day ATR &lt; 1.6× 20-day ATR</strong>
+                    <br><span style="color:var(--smk-text-3);font-size:11px">Daily price range recently tighter than normal — stock coiling before a potential breakout</span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C8</span>
+                    <strong> Trend Filter (BUY only) — SMA20 slope &gt; −5% / 5 days</strong>
+                    <br><span style="color:var(--smk-text-3);font-size:11px">Prevents BUY signals in steeply falling trends; DISTRIBUTE signals are exempt from this filter</span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C9</span>
+                    <strong> Float Absorption — ≥ 0.15% of free float delivered / 5-day avg</strong>
+                    <br><span style="color:var(--smk-text-3);font-size:11px">Meaningful fraction of tradable shares being delivered — skipped automatically if free-float data unavailable</span>
+                </div>
+            </div>
+            <!-- Signal classification legend -->
+            <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--smk-border)">
+                <div style="font-weight:600;color:var(--smk-text);margin-bottom:4px;font-size:11px">Signal Classification (all 9 pass → classified by direction &amp; age):</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:11px">
+                    <span style="background:#dcfce7;color:#15803d;padding:2px 7px;border-radius:4px;border:1px solid #86efac"><strong>Buy</strong> (Fresh/Active) — Days 1–4, perfectly aligned setup</span>
+                    <span style="background:#fef9c3;color:#854d0e;padding:2px 7px;border-radius:4px;border:1px solid #fde68a"><strong>Late Entry</strong> (Stale Buy) — Day 5+, may have already squeezed</span>
+                    <span style="background:#fee2e2;color:#b91c1c;padding:2px 7px;border-radius:4px;border:1px solid #fca5a5"><strong>Sell</strong> (Fresh/Active Distribute) — Confirmation of volume distribution</span>
+                    <span style="background:#f1f5f9;color:var(--smk-text-2);padding:2px 7px;border-radius:4px;border:1px solid var(--smk-border)"><strong>Old Sell</strong> (Stale Distribute) — Aged, expired sell warning</span>
+                    <span style="background:#f1f5f9;color:var(--smk-text-2);padding:2px 7px;border-radius:4px;border:1px solid var(--smk-border)"><strong>WATCH</strong> — Ratios at 70%+ of threshold but not yet triggered</span>
+                    <span style="background:#f1f5f9;color:var(--smk-text-2);padding:2px 7px;border-radius:4px;border:1px solid var(--smk-border)"><strong>FADING</strong> — Was active yesterday, conditions no longer met</span>
+                </div>
+            </div>
+            
+            <!-- Trade Execution Logic -->
+            <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--smk-border)">
+                <div style="font-weight:600;color:var(--smk-text);margin-bottom:4px;font-size:11px">Trade Execution Logic (Triggered end-of-day on Signal Day):</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:11px">
+                    <span style="background:#eff6ff;color:#1d4ed8;padding:2px 7px;border-radius:4px;border:1px solid #bfdbfe"><strong>Entry:</strong> BUY = Signal Day's High Price | DISTRIBUTE = Signal Day's Low Price (confirmed breakout)</span>
+                    <span style="background:#fee2e2;color:#b91c1c;padding:2px 7px;border-radius:4px;border:1px solid #fca5a5"><strong>Stop Loss (SL):</strong> BUY = Lowest low of last 5 days | DISTRIBUTE = Highest high of last 5 days</span>
+                    <span style="background:#dcfce7;color:#15803d;padding:2px 7px;border-radius:4px;border:1px solid #86efac"><strong>Target:</strong> Entry ± 2 × ATR_14 (Two 14-day Average True Ranges)</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- SWING DIAGNOSTICS UI -->
+        <div class="smk-card mb-2 p-3" id="validate-swing-diagnostics">
+            <div style="font-weight:700;color:var(--smk-text);margin-bottom:6px">Swing Market Diagnostics</div>
+            <div style="font-size:11.5px;color:var(--smk-text-2);margin-bottom:12px">Detailed breakdown of why high-quality liquid stocks were filtered out of the 9-step signal pipeline today.</div>
+            
+            <div id="swing-diagnostics-loading" style="font-size:11.5px;color:var(--smk-text-3)"><i class="ri-loader-4-line ri-spin"></i> Fetching diagnostics...</div>
+            <div id="swing-diagnostics-content" style="display:none">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <div style="font-weight:600;margin-bottom:8px;color:var(--smk-blue);border-bottom:1px solid #bfdbfe;padding-bottom:4px;font-size:12px">Core Engagement (Volume & Delivery)</div>
+                        <div id="diag-swing-vol-container" style="display:flex;flex-direction:column;gap:6px"></div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div style="font-weight:600;margin-bottom:8px;color:var(--smk-text);border-bottom:1px solid var(--smk-border);padding-bottom:4px;font-size:12px">Setup Structure (Price & Trend)</div>
+                        <div id="diag-swing-price-container" style="display:flex;flex-direction:column;gap:6px"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile rows -->
+        <div class="smk-card d-lg-none" id="validate-swing-rows">
+            <div class="empty-state"><i class="ri-loader-4-line ri-spin"></i><div>Loading…</div></div>
+        </div>
+        <!-- Desktop table — columns grouped: Stock Info | Delivery Block | Volume Block | Context -->
+        <div class="smk-card d-none d-lg-block drag-scroll">
+            <table class="smk-table w-100" style="font-size:11.5px;min-width:1100px">
+                <thead>
+                    <tr style="border-bottom:2px solid var(--smk-border)">
+                        <!-- Stock Info -->
+                        <th rowspan="2" style="vertical-align:bottom">Symbol</th>
+                        <th rowspan="2" style="vertical-align:bottom">Index</th>
+                        <th rowspan="2" style="vertical-align:bottom">Signal</th>
+                        <th rowspan="2" style="vertical-align:bottom;text-align:center">Active?</th>
+                        <th rowspan="2" style="vertical-align:bottom;text-align:center">Days<br>Active</th>
+                        <!-- Delivery block header -->
+                        <th colspan="6" style="text-align:center;background:#f0fdf4;color:#15803d;border-left:2px solid #bbf7d0;border-right:2px solid #bbf7d0;font-size:11px">
+                            ── Delivery Analysis ──
+                        </th>
+                        <!-- Volume block header -->
+                        <th colspan="6" style="text-align:center;background:#eff6ff;color:#1d4ed8;border-left:2px solid #bfdbfe;border-right:2px solid #bfdbfe;font-size:11px">
+                            ── Volume Analysis ──
+                        </th>
+                        <!-- Context -->
+                        <th rowspan="2" style="vertical-align:bottom;text-align:center">Close<br>Position</th>
+                        <th rowspan="2" style="vertical-align:bottom;color:var(--smk-blue)">Entry</th>
+                        <th rowspan="2" style="vertical-align:bottom;color:var(--smk-red)">SL</th>
+                        <th rowspan="2" style="vertical-align:bottom;color:var(--smk-green)">Target</th>
+                    </tr>
+                    <tr>
+                        <!-- Delivery sub-headers -->
+                        <th style="background:#f0fdf4;border-left:2px solid #bbf7d0;white-space:nowrap">5D Avg Del</th>
+                        <th style="background:#f0fdf4">30D Avg Del</th>
+                        <th style="background:#f0fdf4;font-weight:700">Del Ratio<br><span style="font-weight:400;color:var(--smk-text-3)">(5D÷30D)</span></th>
+                        <th style="background:#f0fdf4;color:#15803d;text-align:center">C1<br>≥2.0x?</th>
+                        <th style="background:#f0fdf4;text-align:center;white-space:nowrap">Del Days<br>/5</th>
+                        <th style="background:#f0fdf4;color:#15803d;text-align:center;border-right:2px solid #bbf7d0">C3<br>≥3/5?</th>
+                        <!-- Volume sub-headers -->
+                        <th style="background:#eff6ff;border-left:2px solid #bfdbfe;white-space:nowrap">5D Avg Vol</th>
+                        <th style="background:#eff6ff">30D Avg Vol</th>
+                        <th style="background:#eff6ff;font-weight:700">Vol Ratio<br><span style="font-weight:400;color:var(--smk-text-3)">(5D÷30D)</span></th>
+                        <th style="background:#eff6ff;color:#1d4ed8;text-align:center">C2<br>≥1.5x?</th>
+                        <th style="background:#eff6ff;text-align:center;white-space:nowrap">Vol Days<br>/5</th>
+                        <th style="background:#eff6ff;color:#1d4ed8;text-align:center;border-right:2px solid #bfdbfe">C4<br>≥3/5?</th>
+                    </tr>
+                </thead>
+                <tbody id="validate-swing-body">
+                    <tr><td colspan="21" class="empty-state"><i class="ri-loader-4-line ri-spin"></i><div>Loading…</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Intraday Validate Panel -->
+    <div id="validate-intraday" class="validate-panel" style="display:none">
+        <div class="smk-card mb-2 p-3" style="font-size:12px;color:var(--smk-text-2);line-height:1.7">
+            <div style="font-weight:700;color:var(--smk-text);margin-bottom:6px">How Intraday Signals Work — Strict algorithmic criteria (computed after first 15 mins):</div>
+            <!-- Pre-Filter Box -->
+            <div style="background:#fefce8;border:1px solid #fde68a;border-radius:6px;padding:6px 10px;margin-bottom:8px;font-size:11px;color:#92400e">
+                <strong>Pre-Filter Gates:</strong> Trades are restricted to liquid stocks (Avg turnover > 50Cr). Overnight gap must be modest (abs gap ≤ 4%) — stocks that already made a big move overnight are excluded, as intraday action should drive the signal. Extreme gaps beyond ±6% are hard-excluded to prevent 'gap-and-trap' whipsaws.
+            </div>
+            <div class="row g-2">
+                <div class="col-12 col-md-6">
+                    <span style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C1</span>
+                    <strong> Price breaks Opening Range</strong> — Breakdown: Close &lt; ORL &nbsp;|&nbsp; Breakout: Close &gt; ORH
+                    <br><span style="color:var(--smk-text-3);font-size:11px">ORL/ORH = lowest low or highest high of the first 10 minutes (09:20 - 09:25)</span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <span style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C2</span>
+                    <strong> Stock strictly leads its sector</strong> — Breakdown: Target &lt; Sec - 0.3% &nbsp;|&nbsp; Breakout: Target &gt; Sec + 0.3%
+                    <br><span style="color:var(--smk-text-3);font-size:11px">Automatically filters assets that are just lazily dragged along by market drift</span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <span style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C3</span>
+                    <strong> Market breadth confirms</strong> — Breakdown: A/D &lt; 1.2 (≤40% green) &nbsp;|&nbsp; Breakout: A/D &gt; 1.2 (≥60% green)
+                    <br><span style="color:var(--smk-text-3);font-size:11px">Advance/Decline limits ensure widespread sector participation backs the move</span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <span style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C4</span>
+                    <strong> Volume surge (&gt; 1.5× 20-bar avg)</strong> — Current bar volume exceeds 1.5× historical baseline
+                    <br><span style="color:var(--smk-text-3);font-size:11px">Elevated immediate liquidity proves the breakout is driven by massive volume</span>
+                </div>
+                <div class="col-12 col-md-6">
+                    <span style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C5</span>
+                    <strong> Not overly extended</strong> — Breakdown: % from open &gt; -6.0% &nbsp;|&nbsp; Breakout: % from open &lt; +6.0%
+                    <br><span style="color:var(--smk-text-3);font-size:11px">Avoids signalling after assets have already run exhaustively</span>
+                </div>
+                <div class="col-12 col-md-12">
+                    <span style="background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5;border-radius:4px;padding:1px 6px;font-weight:700;font-size:11px">C6</span>
+                    <strong> VWAP Position</strong> — Breakdown: Close &lt; VWAP &nbsp;|&nbsp; Breakout: Close &gt; VWAP
+                    <br><span style="color:var(--smk-text-3);font-size:11px">Price must be on the correct side of the institutional Volume Weighted Average Price</span>
+                </div>
+            </div>
+            
+            <!-- Trade Execution Logic -->
+            <div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--smk-border)">
+                <div style="font-weight:600;color:var(--smk-text);margin-bottom:4px;font-size:11px">Trade Execution Logic (Risk:Reward base 1:1.5)</div>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;font-size:11px">
+                    <span style="background:#eff6ff;color:#1d4ed8;padding:2px 7px;border-radius:4px;border:1px solid #bfdbfe"><strong>Entry:</strong> Breakout = ORH | Breakdown = ORL</span>
+                    <span style="background:#fee2e2;color:#b91c1c;padding:2px 7px;border-radius:4px;border:1px solid #fca5a5"><strong>Stop Loss (SL):</strong> Breakout = ORL | Breakdown = ORH</span>
+                    <span style="background:#dcfce7;color:#15803d;padding:2px 7px;border-radius:4px;border:1px solid #86efac"><strong>Target:</strong> Entry ± (1.5 × Risk) <span style="font-weight:400;color:var(--smk-text-3)">[Risk is difference between ORH and ORL]</span></span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- DIAGNOSTICS UI -->
+        <div class="smk-card mb-2 p-3" id="validate-intraday-diagnostics">
+            <div style="font-weight:700;color:var(--smk-text);margin-bottom:6px">Market Conditions Diagnostics (Computed at 09:30 AM)</div>
+            <div style="font-size:11.5px;color:var(--smk-text-2);margin-bottom:12px">Analyzing the exact mathematical reasons why liquid stocks failed to trigger signals today.</div>
+            
+            <div id="diagnostics-loading" style="font-size:11.5px;color:var(--smk-text-3)"><i class="ri-loader-4-line ri-spin"></i> Fetching diagnostics...</div>
+            <div id="diagnostics-content" style="display:none">
+                <div class="row g-3">
+                    <div class="col-12 col-md-6">
+                        <div style="font-weight:600;margin-bottom:8px;color:var(--smk-green);border-bottom:1px solid #dcfce7;padding-bottom:4px;font-size:12px">Breakout Hindrances (Long)</div>
+                        <div id="diag-bo-container" style="display:flex;flex-direction:column;gap:6px"></div>
+                    </div>
+                    <div class="col-12 col-md-6">
+                        <div style="font-weight:600;margin-bottom:8px;color:var(--smk-red);border-bottom:1px solid #fee2e2;padding-bottom:4px;font-size:12px">Breakdown Hindrances (Short)</div>
+                        <div id="diag-bd-container" style="display:flex;flex-direction:column;gap:6px"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile rows -->
+        <div class="smk-card d-lg-none" id="validate-intraday-rows">
+            <div class="empty-state"><i class="ri-loader-4-line ri-spin"></i><div>Loading…</div></div>
+        </div>
+        <!-- Desktop table -->
+        <div class="smk-card d-none d-lg-block drag-scroll">
+            <table class="smk-table w-100" style="font-size:11.5px;min-width:1100px">
+                <thead>
+                    <tr>
+                        <th>Symbol</th>
+                        <th>Time</th>
+                        <th>Type</th>
+                        <th>LTP</th>
+                        <th>Open</th>
+                        <th>ORL / ORH</th>
+                        <th style="color:var(--smk-green)">C1<br>Price Break</th>
+                        <th>Stock %</th>
+                        <th>Sector %</th>
+                        <th style="color:var(--smk-green)">C2<br>Stock Leads</th>
+                        <th>A/D Ratio</th>
+                        <th style="color:var(--smk-green)">C3<br>Breadth</th>
+                        <th>Vol Ratio</th>
+                        <th style="color:var(--smk-green)">C4<br>Vol Surge</th>
+                        <th style="color:var(--smk-green)">C5<br>Not Extended</th>
+                        <th>Volume</th>
+                        <th>Avg Vol20</th>
+                        <th>VWAP</th>
+                        <th style="color:var(--smk-green)">C6<br>VWAP Pass</th>
+                        <th style="color:var(--smk-blue)">Entry</th>
+                        <th style="color:var(--smk-red)">SL</th>
+                        <th style="color:var(--smk-green)">Target</th>
+                    </tr>
+                </thead>
+                <tbody id="validate-intraday-body">
+                    <tr><td colspan="22" class="empty-state"><i class="ri-loader-4-line ri-spin"></i><div>Loading…</div></td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- ── Watchlist View ── -->
+<div id="view-watchlist" class="view-section hidden">
+    <div class="input-group smk-search mb-3">
+        <span class="input-group-text"><i class="ri-search-line"></i></span>
+        <input type="text" class="form-control" id="watchlist-search" placeholder="Search symbol…">
+    </div>
+    <!-- Mobile rows -->
+    <div class="smk-card d-lg-none" id="watchlist-rows"></div>
+    <!-- Desktop table -->
+    <div class="smk-card d-none d-lg-block">
+        <table class="smk-table w-100">
+            <thead>
+                <tr>
+                    <th class="ps-col">★</th>
+                    <th class="sortable" data-sort="symbol">Symbol</th>
+                    <th class="sortable" data-sort="score">Conviction</th>
+                    <th class="sortable" data-sort="total_30d_vol">30D Volume</th>
+                    <th class="sortable" data-sort="del">Del Ratio</th>
+                    <th class="sortable" data-sort="momentum_pct">Momentum</th>
+                    <th class="sortable" data-sort="close_price">Close</th>
+                    <th>Entry</th>
+                    <th>Stop Loss</th>
+                    <th>Target</th>
+                    <th class="pe-col">Status</th>
+                </tr>
+            </thead>
+            <tbody id="watchlist-table-body"></tbody>
+        </table>
+    </div>
+</div>
+
+<!-- ── News View ── -->
+<div id="view-news" class="view-section hidden">
+
+    <!-- KPI ribbon -->
+    <div class="kpi-ribbon" id="news-ribbon">
+        <button class="kpi-ribbon-item active" data-news-filter="all">
+            <span class="kpi-ribbon-val" id="kpi-news-total" style="color:var(--smk-text-2)">--</span>
+            <span class="kpi-ribbon-label">All News</span>
+        </button>
+        <div class="kpi-ribbon-divider"></div>
+        <button class="kpi-ribbon-item" data-news-filter="positive">
+            <span class="kpi-ribbon-val kpi-green" id="kpi-news-positive">--</span>
+            <span class="kpi-ribbon-label">Positive</span>
+        </button>
+        <div class="kpi-ribbon-divider"></div>
+        <button class="kpi-ribbon-item" data-news-filter="negative">
+            <span class="kpi-ribbon-val kpi-red" id="kpi-news-negative">--</span>
+            <span class="kpi-ribbon-label">Negative</span>
+        </button>
+        <div class="kpi-ribbon-divider"></div>
+        <button class="kpi-ribbon-item" data-news-filter="stocks">
+            <span class="kpi-ribbon-val kpi-blue" id="kpi-news-stocks">--</span>
+            <span class="kpi-ribbon-label">Stock-specific</span>
+        </button>
+    </div>
+
+    <!-- Search -->
+    <div class="input-group smk-search mb-2">
+        <span class="input-group-text"><i class="ri-search-line"></i></span>
+        <input type="text" class="form-control" id="news-search" placeholder="Search news or symbol…">
+    </div>
+
+    <!-- News feed -->
+    <div id="news-feed">
+        <div class="empty-state"><i class="ri-loader-4-line ri-spin"></i><div>Loading news…</div></div>
     </div>
 </div>

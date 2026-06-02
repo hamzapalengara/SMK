@@ -126,6 +126,27 @@ function refreshSignals() {
             .setBackground(val >= 1.5 ? '#c8e6c9' : val >= 1.0 ? '#fff9c4' : '#ffcdd2');
         }
       }
+
+      // Colour index_label cells as subtle category chips
+      if (h === 'index_label') {
+        const INDEX_COLORS = {
+          'N50':    ['#1a237e', '#ffffff'],
+          'NXT50':  ['#1565c0', '#ffffff'],
+          'MIDCAP': ['#00695c', '#ffffff'],
+          'SMLCAP': ['#4e342e', '#ffffff'],
+          'N500':   ['#546e7a', '#ffffff'],
+        };
+        for (let row = 2; row <= csv.length; row++) {
+          const val = (csv[row - 1][colIdx] || '').trim();
+          if (val && INDEX_COLORS[val]) {
+            const [bg, fc] = INDEX_COLORS[val];
+            sheet.getRange(row, colIdx + 1)
+              .setBackground(bg).setFontColor(fc)
+              .setFontSize(7.5).setFontWeight('bold')
+              .setHorizontalAlignment('center');
+          }
+        }
+      }
     });
   }
 
@@ -478,6 +499,19 @@ function buildDashboard() {
     .setBackground('#1a237e').setFontColor('#e8eaf6')
     .setFontWeight('bold').setFontSize(10).setFontFamily('Arial');
 
+  // ── Build symbol → index_label map from Signals sheet ────────────────────
+  const symbolToIndex = {};
+  const sigSheetForDb = ss.getSheetByName(CONFIG.sheets.signals);
+  if (sigSheetForDb && sigSheetForDb.getLastRow() > 1) {
+    const sd = sigSheetForDb.getDataRange().getValues();
+    const sdh = sd[0];
+    const sdSym = sdh.indexOf('symbol');
+    const sdIdx = sdh.indexOf('index_label');
+    if (sdSym >= 0 && sdIdx >= 0) {
+      sd.slice(1).forEach(r => { if (r[sdSym]) symbolToIndex[r[sdSym]] = String(r[sdIdx] || '').trim(); });
+    }
+  }
+
   // ── Signal Table (row 50 = header, rows 51+ = data) ──────────────────────
   rows.sort((a, b) => parseFloat(b[rotIdx]) - parseFloat(a[rotIdx]));
   const allRots = rows.map(r => parseFloat(r[rotIdx])).filter(v => !isNaN(v));
@@ -531,9 +565,11 @@ function buildDashboard() {
 
     const [rowBg, sigBg] = sigColors[signal];
     const rn = tRow + 1 + i;
+    const idxLabel = symbolToIndex[r[symIdx]] || '';
+    const symDisplay = idxLabel ? r[symIdx] + '  [' + idxLabel + ']' : r[symIdx];
     dbSheet.setRowHeight(rn, 21);
     dbSheet.getRange(rn, 1, 1, 9).setValues([[
-      i + 1, r[symIdx],
+      i + 1, symDisplay,
       fmtVol(rot), fmtVol(delRot), days,
       d0v.toLocaleString(), d1v.toLocaleString(),
       volTrend, Math.round(delRatioRaw * 100) + '%'
@@ -583,6 +619,7 @@ function buildSignalWatch() {
   const iVol = sh.indexOf('vol_ratio');
   const iAct = sh.indexOf('signal_active');
   const iDay = sh.indexOf('days_available');
+  const iIdx = sh.indexOf('index_label');
 
   const stocks = sigData.slice(1)
     .filter(r => r[iSym] && r[iDel] !== '' && r[iDel] !== null)
@@ -593,6 +630,7 @@ function buildSignalWatch() {
         symbol: r[iSym], del, vol,
         active: String(r[iAct]) === '1',
         days:   parseInt(r[iDay]) || 0,
+        index:  iIdx >= 0 ? (String(r[iIdx]).trim() || '') : '',
         score:  Math.round(del * vol * 1000) / 1000,
         delGap: Math.round((2.0 - del) * 100) / 100,
         volGap: Math.round((1.5 - vol) * 100) / 100,
@@ -610,7 +648,7 @@ function buildSignalWatch() {
   if (!sw) { sw = ss.insertSheet(CONFIG.sheets.signalwatch); }
   else { sw.getCharts().forEach(c => sw.removeChart(c)); sw.clear(); }
 
-  [40, 105, 92, 92, 82, 72, 92, 92, 88, 110].forEach((w, i) => sw.setColumnWidth(i + 1, w));
+  [35, 92, 55, 82, 82, 72, 60, 82, 82, 92].forEach((w, i) => sw.setColumnWidth(i + 1, w));
 
   // ── Row 1: Title ──────────────────────────────────────────────────────────
   sw.setRowHeight(1, 50);
@@ -724,6 +762,21 @@ function buildSignalWatch() {
     .setBackground('#f3e5f5').setWrap(true);
   sw.setRowHeight(48, 8);
 
+  // ── Index label colour map ────────────────────────────────────────────────
+  const IDX_BG = { N50: '#1a237e', NXT50: '#1565c0', MIDCAP: '#00695c', SMLCAP: '#4e342e', N500: '#546e7a' };
+
+  // Helper: apply index chip styling to col 3 of a given row
+  function applyIndexChip(row, indexVal) {
+    if (indexVal && IDX_BG[indexVal]) {
+      sw.getRange(row, 3)
+        .setBackground(IDX_BG[indexVal]).setFontColor('#ffffff')
+        .setFontSize(7.5).setFontWeight('bold').setHorizontalAlignment('center');
+    } else {
+      sw.getRange(row, 3).setBackground('#f5f5f5').setFontColor('#9e9e9e')
+        .setFontSize(7.5).setHorizontalAlignment('center');
+    }
+  }
+
   // ── Helpers ───────────────────────────────────────────────────────────────
   function sectionHeader(row, text, bg) {
     sw.setRowHeight(row, 28);
@@ -744,15 +797,16 @@ function buildSignalWatch() {
   sw.setRowHeight(49, 8);  // spacer above first table
   sectionHeader(cursor++, '🟢  ACTIVE SIGNALS — Currently Firing (' + activeList.length + ' stocks)', '#1b5e20');
   if (activeList.length > 0) {
-    tableHeader(cursor++, ['#', 'Symbol', 'Del Ratio', 'Vol Ratio', 'Score', 'Days', 'Del Gap', 'Vol Gap'], '#2e7d32');
+    tableHeader(cursor++, ['#', 'Symbol', 'Index', 'Del Ratio', 'Vol Ratio', 'Score', 'Days', 'Del Gap', 'Vol Gap'], '#2e7d32');
     activeList.forEach((s, i) => {
       sw.setRowHeight(cursor, 21);
-      sw.getRange(cursor, 1, 1, 8).setValues([[
-        i + 1, s.symbol,
+      sw.getRange(cursor, 1, 1, 9).setValues([[
+        i + 1, s.symbol, s.index || '',
         s.del.toFixed(4), s.vol.toFixed(4), s.score.toFixed(3), s.days,
         '✔ Active', '✔ Active'
       ]]).setBackground(i % 2 === 0 ? '#c8e6c9' : '#dcedc8').setFontColor('#1b5e20').setFontWeight('bold');
       sw.getRange(cursor, 2).setFontSize(10);
+      applyIndexChip(cursor, s.index);
       cursor++;
     });
   } else {
@@ -767,17 +821,18 @@ function buildSignalWatch() {
     '🟡  NEAR-MISS WATCHLIST — Del ≥ 1.5 AND Vol ≥ 1.3 (' + nearMissList.length + ' stocks — closest to triggering)',
     '#e65100');
   if (nearMissList.length > 0) {
-    tableHeader(cursor++, ['#', 'Symbol', 'Del Ratio', 'Vol Ratio', 'Score', 'Days', '← Del Gap to 2.0', '← Vol Gap to 1.5'], '#bf360c');
+    tableHeader(cursor++, ['#', 'Symbol', 'Index', 'Del Ratio', 'Vol Ratio', 'Score', 'Days', '← Del Gap to 2.0', '← Vol Gap to 1.5'], '#bf360c');
     nearMissList.slice(0, 25).forEach((s, i) => {
       const delGapStr = s.delGap > 0 ? '−' + s.delGap.toFixed(2) : '✔';
       const volGapStr = s.volGap > 0 ? '−' + s.volGap.toFixed(2) : '✔';
       sw.setRowHeight(cursor, 21);
-      sw.getRange(cursor, 1, 1, 8).setValues([[
-        i + 1, s.symbol,
+      sw.getRange(cursor, 1, 1, 9).setValues([[
+        i + 1, s.symbol, s.index || '',
         s.del.toFixed(4), s.vol.toFixed(4), s.score.toFixed(3), s.days,
         delGapStr, volGapStr
       ]]).setBackground(i % 2 === 0 ? '#fff3e0' : '#fbe9e7').setFontColor('#212121');
       sw.getRange(cursor, 2).setFontWeight('bold').setFontSize(10);
+      applyIndexChip(cursor, s.index);
       cursor++;
     });
   } else {
@@ -792,15 +847,16 @@ function buildSignalWatch() {
     '🔵  VOLUME STRONG — Vol Ratio ≥ 1.5 but Del Ratio < 1.5 (' + volStrongList.length + ' stocks — volume without delivery confirmation)',
     '#0277bd');
   if (volStrongList.length > 0) {
-    tableHeader(cursor++, ['#', 'Symbol', 'Del Ratio', 'Vol Ratio', 'Score', 'Days', '← Del Gap to 2.0', '← Vol Gap to 1.5'], '#01579b');
+    tableHeader(cursor++, ['#', 'Symbol', 'Index', 'Del Ratio', 'Vol Ratio', 'Score', 'Days', '← Del Gap to 2.0', '← Vol Gap to 1.5'], '#01579b');
     volStrongList.slice(0, 15).forEach((s, i) => {
       sw.setRowHeight(cursor, 21);
-      sw.getRange(cursor, 1, 1, 8).setValues([[
-        i + 1, s.symbol,
+      sw.getRange(cursor, 1, 1, 9).setValues([[
+        i + 1, s.symbol, s.index || '',
         s.del.toFixed(4), s.vol.toFixed(4), s.score.toFixed(3), s.days,
         '−' + s.delGap.toFixed(2), s.volGap <= 0 ? '✔' : '−' + s.volGap.toFixed(2)
       ]]).setBackground(i % 2 === 0 ? '#e3f2fd' : '#e1f0fb').setFontColor('#212121');
       sw.getRange(cursor, 2).setFontWeight('bold').setFontSize(10);
+      applyIndexChip(cursor, s.index);
       cursor++;
     });
   } else {

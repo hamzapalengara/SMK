@@ -13,6 +13,9 @@ Usage:
 
 $ErrorActionPreference = "Stop"
 
+# -- always run relative to the script's own directory ----------
+Set-Location $PSScriptRoot
+
 # -- server configuration ---------------------------------------
 $SSH_USER = "u159571437"
 $SSH_HOST = "srv1127.hstgr.io"
@@ -54,7 +57,13 @@ Write-Host "-> Deploying Backend (Python Cron Scripts) to $REMOTE_BACKEND..." -F
 scp -P $SSH_PORT .\backend\nse_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_signals.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_backfill.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
+scp -P $SSH_PORT .\backend\nse_index_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
+scp -P $SSH_PORT .\backend\nse_intraday_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
+scp -P $SSH_PORT .\backend\nse_intraday_signals.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
+scp -P $SSH_PORT .\backend\nse_swing_intraday.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
+scp -P $SSH_PORT .\backend\nse_news_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\requirements.txt "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
+scp -P $SSH_PORT .\run_intraday_if_market.sh "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 Write-Host "[OK] Backend deployed successfully." -ForegroundColor Green
 Write-Host ""
 

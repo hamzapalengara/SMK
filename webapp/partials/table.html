@@ -1,54 +1,43 @@
 <div id="view-generic" class="view-section hidden">
 
-    <!-- Educational Banner (shown for Active Signals only) -->
+    <!-- Educational Banner (Signals tab only) -->
     <div class="edu-banner mb-3 hidden" id="edu-banner">
-        <div class="edu-icon">
-            <i class="ri-lightbulb-flash-fill"></i>
-        </div>
+        <div class="edu-icon"><i class="ri-lightbulb-flash-fill"></i></div>
         <div>
-            <strong class="d-block mb-1">Why These Stocks?</strong>
-            <span class="small text-secondary">Institutions are quietly buying these stocks in bulk — "Delivery Volume"
-                shows actual ownership, not just speculation. High delivery ratios signal serious accumulation that
-                often precedes a price breakout.</span>
+            <strong style="font-size:13px;display:block;margin-bottom:3px">Why These Stocks?</strong>
+            <span style="font-size:12px;color:var(--smk-text-2)">
+                Institutions accumulate these stocks through bulk delivery — not just intraday trades.
+                High delivery ratios signal real ownership that often precedes a price breakout.
+            </span>
         </div>
     </div>
 
-    <!-- Search Bar -->
+    <!-- Search -->
     <div class="input-group smk-search mb-3">
-        <span class="input-group-text bg-transparent border-secondary">
-            <i class="ri-search-line text-secondary"></i>
-        </span>
-        <input type="text" class="form-control" id="table-search" placeholder="Search stock symbol...">
+        <span class="input-group-text"><i class="ri-search-line"></i></span>
+        <input type="text" class="form-control" id="table-search" placeholder="Search stock symbol…">
     </div>
 
-    <!-- Mobile: Stack Cards -->
-    <div id="list-cards" class="d-lg-none"></div>
+    <!-- Mobile: Stock Rows -->
+    <div class="smk-card d-lg-none" id="list-rows"></div>
 
     <!-- Desktop: Table -->
     <div class="smk-card d-none d-lg-block">
-        <div class="table-responsive">
-            <table class="table table-dark table-hover smk-table mb-0" id="detailed-table">
-                <thead>
-                    <tr>
-                        <th class="ps-3">Watch</th>
-                        <th class="sortable" data-sort="symbol">Symbol <i
-                                class="ri-arrow-up-down-line ms-1 opacity-50"></i></th>
-                        <th class="sortable" data-sort="score">Conviction <i
-                                class="ri-arrow-down-line ms-1 opacity-50"></i></th>
-                        <th class="sortable" data-sort="total_30d_vol">30D Volume <i
-                                class="ri-arrow-up-down-line ms-1 opacity-50"></i></th>
-                        <th class="sortable" data-sort="del">Del Ratio <i
-                                class="ri-arrow-up-down-line ms-1 opacity-50"></i></th>
-                        <th class="sortable" data-sort="vol">Vol Ratio <i
-                                class="ri-arrow-up-down-line ms-1 opacity-50"></i></th>
-                        <th>Momentum</th>
-                        <th class="pe-3">Status</th>
-                    </tr>
-                </thead>
-                <tbody id="detailed-table-body">
-                    <!-- Populated by JS -->
-                </tbody>
-            </table>
-        </div>
+        <table class="smk-table w-100" id="detailed-table">
+            <thead>
+                <tr>
+                    <th style="width:40px;padding-left:16px">★</th>
+                    <th class="sortable" data-sort="symbol">Symbol <i class="ri-arrow-up-down-line"></i></th>
+                    <th class="sortable" data-sort="score">Conviction <i class="ri-arrow-down-line"></i></th>
+                    <th class="sortable" data-sort="total_30d_vol">30D Volume <i class="ri-arrow-up-down-line"></i></th>
+                    <th class="sortable" data-sort="del">Del Ratio <i class="ri-arrow-up-down-line"></i></th>
+                    <th class="sortable" data-sort="vol">Vol Ratio <i class="ri-arrow-up-down-line"></i></th>
+                    <th>Momentum</th>
+                    <th style="padding-right:16px">Status</th>
+                </tr>
+            </thead>
+            <tbody id="detailed-table-body"></tbody>
+        </table>
     </div>
+
 </div>
