@@ -629,8 +629,10 @@ $queries = [
 // ── Diagnostics Intercept ───────────────────────────────────────────────────
 if ($type === 'diagnostics') {
     $path = '/home/u159571437/nse_pipeline/intraday_diagnostics.json';
+    if (!file_exists($path)) { $path = '/home/u159571437/nse_pipeline/derived/intraday/intraday_diagnostics.json'; }
     if (!file_exists($path)) { $path = __DIR__ . '/../intraday_diagnostics.json'; }
     if (!file_exists($path)) { $path = __DIR__ . '/../../intraday_diagnostics.json'; }
+    if (!file_exists($path)) { $path = __DIR__ . '/../../derived/intraday/intraday_diagnostics.json'; }
     
     if (!file_exists($path)) {
         header('Content-Type: application/json');
@@ -644,8 +646,10 @@ if ($type === 'diagnostics') {
 
 if ($type === 'swing_diagnostics') {
     $path = '/home/u159571437/nse_pipeline/swing_diagnostics.json';
+    if (!file_exists($path)) { $path = '/home/u159571437/nse_pipeline/derived/swing/swing_diagnostics.json'; }
     if (!file_exists($path)) { $path = __DIR__ . '/../swing_diagnostics.json'; }
     if (!file_exists($path)) { $path = __DIR__ . '/../../swing_diagnostics.json'; }
+    if (!file_exists($path)) { $path = __DIR__ . '/../../derived/swing/swing_diagnostics.json'; }
 
     if (!file_exists($path)) {
         header('Content-Type: application/json');

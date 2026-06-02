@@ -54,6 +54,8 @@ Write-Host ""
 
 # 3. DEPLOY BACKEND (PYTHON)
 Write-Host "-> Deploying Backend (Python Cron Scripts) to $REMOTE_BACKEND..." -ForegroundColor Yellow
+ssh -p $SSH_PORT $SSH_ADDRESS "mkdir -p ${REMOTE_BACKEND}/base/daily ${REMOTE_BACKEND}/base/intraday ${REMOTE_BACKEND}/base/reference ${REMOTE_BACKEND}/derived/swing ${REMOTE_BACKEND}/derived/intraday ${REMOTE_BACKEND}/derived/news ${REMOTE_BACKEND}/diagnostics"
+scp -P $SSH_PORT .\backend\_compat.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_signals.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_backfill.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
@@ -62,6 +64,13 @@ scp -P $SSH_PORT .\backend\nse_intraday_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACK
 scp -P $SSH_PORT .\backend\nse_intraday_signals.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_swing_intraday.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_news_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
+scp -P $SSH_PORT -r .\backend\base\daily\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/base/daily/"
+scp -P $SSH_PORT -r .\backend\base\intraday\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/base/intraday/"
+scp -P $SSH_PORT -r .\backend\base\reference\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/base/reference/"
+scp -P $SSH_PORT -r .\backend\derived\swing\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/derived/swing/"
+scp -P $SSH_PORT -r .\backend\derived\intraday\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/derived/intraday/"
+scp -P $SSH_PORT -r .\backend\derived\news\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/derived/news/"
+scp -P $SSH_PORT -r .\backend\diagnostics\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/diagnostics/"
 scp -P $SSH_PORT .\backend\requirements.txt "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\run_intraday_if_market.sh "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 Write-Host "[OK] Backend deployed successfully." -ForegroundColor Green
