@@ -5,7 +5,7 @@ from typing import Dict, Iterable, List, Tuple
 
 from .models import SignalAuditRecord, SignalCandidate
 from .persistence import insert_audit_records, upsert_signal_candidates
-from backend.strategies.base import Strategy
+from strategies.base import Strategy
 
 
 def run_strategies(

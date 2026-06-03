@@ -168,20 +168,27 @@ Detect splits, bonuses, dividends, rights, symbol changes, and other actions tha
 
 ## Proposed Cron Schedule On Hostinger
 
-Times below are IST-focused. Hostinger cron may use server timezone/UTC, so convert before applying.
+Hostinger shell time was verified as UTC on 2026-06-03.
+Use UTC times in hPanel Cron Jobs and keep IST here for market readability.
 
-| Time IST | Command | Purpose |
-|---|---|---|
-| Every 15 min, 09:15-15:45 | `run_intraday_if_market.sh` | Fetch 5m bars and current intraday derived scripts. |
-| 18:45 | `python nse_fetcher.py` | Daily bhavcopy load. |
-| 18:55 | `python backend/base/reference/market_index_fetcher.py --mode daily` | Daily index OHLCV/context inputs. |
-| 19:00 | `python backend/base/quality/run_quality_checks.py --scope daily` | Daily data completeness checks. |
-| 19:05 | `python backend/signals/runner.py --timeframe daily` | Later: run daily feature/strategy pipeline. |
-| Every 30-60 min, trading days | `python backend/base/events/corporate_announcements_fetcher.py` | Official company announcements. |
-| Every 30-60 min, trading days | `python nse_news_fetcher.py` | Market/media news. |
-| Daily 20:00 | `python backend/base/events/corporate_actions_fetcher.py` | Corporate action refresh. |
-| Weekly Sunday | `python nse_index_fetcher.py` | Refresh index/sector universe. |
-| Weekly Sunday | `python nse_free_float_updater.py` | Refresh free float from available source. |
+| Cadence | IST Target | UTC / Hostinger Time | hPanel Command | Purpose |
+|---|---:|---:|---|---|
+| Every 15 min, Mon-Fri | 09:15-15:45 | 03:45-10:15 | `/bin/bash /home/u159571437/nse_pipeline/run_intraday_if_market.sh` | Fetch 5m bars and current intraday derived scripts. |
+| Mon-Fri | 18:55 | 13:25 | `/bin/bash /home/u159571437/nse_pipeline/run_daily_base_refresh.sh` | Daily bhavcopy load followed by daily market index OHLCV. |
+| Mon-Fri, later | 19:00 | 13:30 | `/home/u159571437/nse_pipeline/venv/bin/python /home/u159571437/nse_pipeline/base/quality/run_quality_checks.py --scope daily` | Daily data completeness checks. |
+| Mon-Fri, later | 19:05 | 13:35 | `/home/u159571437/nse_pipeline/venv/bin/python /home/u159571437/nse_pipeline/signals/runner.py --timeframe daily` | Later: run daily feature/strategy pipeline. |
+| Every 30-60 min, Mon-Fri, later | Trading hours | Trading hours UTC | `/home/u159571437/nse_pipeline/venv/bin/python /home/u159571437/nse_pipeline/base/events/corporate_announcements_fetcher.py` | Official company announcements. |
+| Every 30-60 min, Mon-Fri | Trading hours | Trading hours UTC | `/home/u159571437/nse_pipeline/venv/bin/python /home/u159571437/nse_pipeline/nse_news_fetcher.py` | Market/media news. |
+| Mon-Fri, later | 20:00 | 14:30 | `/home/u159571437/nse_pipeline/venv/bin/python /home/u159571437/nse_pipeline/base/events/corporate_actions_fetcher.py` | Corporate action refresh. |
+| Weekly Sunday | 08:30 | 03:00 | `/home/u159571437/nse_pipeline/venv/bin/python /home/u159571437/nse_pipeline/nse_index_fetcher.py` | Refresh index/sector universe. |
+| Weekly Sunday | 08:45 | 03:15 | `/home/u159571437/nse_pipeline/venv/bin/python /home/u159571437/nse_pipeline/nse_free_float_updater.py` | Refresh free float from available source. |
+
+Manual safe test before enabling the daily hPanel cron:
+
+```text
+cd /home/u159571437/nse_pipeline
+./run_daily_base_refresh.sh --dry-run
+```
 
 ## Implementation Order
 

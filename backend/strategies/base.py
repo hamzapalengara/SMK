@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
-from backend.signals.models import SignalAuditRecord, SignalCandidate
+from signals.models import SignalAuditRecord, SignalCandidate
 
 
 @dataclass

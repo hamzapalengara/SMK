@@ -2,7 +2,7 @@
 
 from typing import Iterable, List
 
-from backend.strategies.base import Strategy
+from strategies.base import Strategy
 
 
 class StrategyRegistry:

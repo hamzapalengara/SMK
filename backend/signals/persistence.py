@@ -4,7 +4,7 @@ import json
 from typing import Iterable
 
 from .models import SignalAuditRecord, SignalCandidate
-from backend.core.db import execute_many
+from core.db import execute_many
 
 
 UPSERT_SIGNAL_SQL = """
