@@ -61,6 +61,8 @@ scp -P $SSH_PORT .\backend\nse_signals.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_backfill.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_index_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\market_index_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
+scp -P $SSH_PORT .\backend\scheduler_runner.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
+scp -P $SSH_PORT .\backend\scheduler_jobs.json "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_intraday_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_intraday_signals.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_swing_intraday.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
@@ -78,13 +80,14 @@ scp -P $SSH_PORT -r .\backend\diagnostics\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/di
 scp -P $SSH_PORT .\backend\requirements.txt "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\run_intraday_if_market.sh "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\run_daily_base_refresh.sh "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
+scp -P $SSH_PORT .\run_scheduler.sh "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 Write-Host "[OK] Backend deployed successfully." -ForegroundColor Green
 Write-Host ""
 
 # 4. FIX PERMISSIONS (HOSTINGER SCP QUIRK)
 Write-Host "-> Fixing Directory Permissions (chmod 755)..." -ForegroundColor Yellow
 ssh -p $SSH_PORT $SSH_ADDRESS "chmod 755 ${REMOTE_WEB_ROOT}/css && chmod 755 ${REMOTE_WEB_ROOT}/js && chmod 755 ${REMOTE_WEB_ROOT}/partials"
-ssh -p $SSH_PORT $SSH_ADDRESS "chmod +x ${REMOTE_BACKEND}/run_intraday_if_market.sh ${REMOTE_BACKEND}/run_daily_base_refresh.sh"
+ssh -p $SSH_PORT $SSH_ADDRESS "chmod +x ${REMOTE_BACKEND}/run_intraday_if_market.sh ${REMOTE_BACKEND}/run_daily_base_refresh.sh ${REMOTE_BACKEND}/run_scheduler.sh"
 Write-Host "[OK] Permissions fixed." -ForegroundColor Green
 Write-Host ""
 

@@ -1,0 +1,65 @@
+{
+  "timezone": "Asia/Kolkata",
+  "runtime_dir": "runtime",
+  "state_file": "scheduler_state.json",
+  "lock_dir": "scheduler.lock",
+  "lock_timeout_minutes": 120,
+  "env": {
+    "OPENBLAS_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1"
+  },
+  "jobs": [
+    {
+      "id": "intraday_market_loop",
+      "enabled": true,
+      "description": "Fetch 5m bars and run the current intraday/swing-intraday scripts during market hours.",
+      "cron": "*/5 * * * 1-5",
+      "window": {
+        "start": "09:15",
+        "end": "15:40"
+      },
+      "command": ["{bash}", "{root}/run_intraday_if_market.sh"],
+      "timeout_minutes": 25
+    },
+    {
+      "id": "daily_base_refresh",
+      "enabled": true,
+      "description": "Run daily bhavcopy refresh and market index OHLCV refresh.",
+      "cron": "55 18 * * 1-5",
+      "command": ["{bash}", "{root}/run_daily_base_refresh.sh"],
+      "timeout_minutes": 45
+    },
+    {
+      "id": "daily_legacy_swing_signals",
+      "enabled": true,
+      "description": "Run the existing daily swing signal script until the new strategy layer replaces it.",
+      "cron": "30 19 * * 1-5",
+      "command": ["{python}", "{script_root}/nse_signals.py"],
+      "timeout_minutes": 45
+    },
+    {
+      "id": "news_refresh",
+      "enabled": true,
+      "description": "Refresh stock and market news feed.",
+      "cron": "0,30 * * * *",
+      "command": ["{python}", "{script_root}/nse_news_fetcher.py"],
+      "timeout_minutes": 25
+    },
+    {
+      "id": "index_membership_refresh",
+      "enabled": true,
+      "description": "Refresh NSE index constituent map monthly.",
+      "cron": "0 6 1 * *",
+      "command": ["{python}", "{script_root}/nse_index_fetcher.py"],
+      "timeout_minutes": 30
+    },
+    {
+      "id": "free_float_refresh",
+      "enabled": true,
+      "description": "Refresh free-float/share metadata weekly.",
+      "cron": "30 8 * * 7",
+      "command": ["{python}", "{script_root}/nse_free_float_updater.py"],
+      "timeout_minutes": 60
+    }
+  ]
+}
