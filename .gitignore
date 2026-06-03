@@ -18,6 +18,7 @@ data/
 *.csv
 *.xlsx
 *.sql
+!scripts/migrations/*.sql
 
 # Mobile (React Native / Flutter)
 node_modules/
