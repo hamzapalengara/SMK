@@ -22,7 +22,7 @@ Strategies should consume these tables, not fetch raw data themselves.
 | `market_news_raw` | Google News RSS stock-specific searches first; source-diverse feeds later | `backend/base/events/stock_news_fetcher.py` | Every 15 min, 08:00-20:00 IST | Raw media/news layer for symbol-linked narratives. |
 | `symbol_aliases` | `stock_master.company_name` derived aliases | `backend/base/events/stock_news_fetcher.py` | Refreshed during stock news fetch | Maps symbols to company names/short names for news search. |
 | `event_symbol_links` | Rule-based symbol matching now; AI matching later | `backend/base/events/stock_news_fetcher.py` | Every stock news fetch | Links raw news/events to symbols with confidence. |
-| `event_intelligence` | AI enrichment output | Future `backend/base/events/event_ai_enricher.py` | Every 5-15 min later | Materiality, sentiment, event type, risk flags. |
+| `event_intelligence` | Rule-based scheduled enrichment; Gemini-supported when quota is available | `backend/base/events/event_ai_enricher.py` | Every 15 min, 08:05-20:10 IST | Materiality, sentiment, event type, risk flags. |
 | `corporate_actions` | NSE/BSE corporate actions pages/files; later paid/official datasets if needed | New `backend/base/events/corporate_actions_fetcher.py` | Daily | Needed to avoid distorted price/volume comparisons. |
 | `data_quality_checks` | Internal checks over base tables | New `backend/base/quality/run_quality_checks.py` | After each major refresh | Needed for confidence and diagnostics. |
 
@@ -197,6 +197,7 @@ This keeps Hostinger cron management to one NSE entry; adding/changing jobs beco
 | Mon-Fri | 19:30 | 14:00 | `daily_legacy_swing_signals` | Current daily signal script until the new strategy layer replaces it. |
 | Every 5 min | 08:00-20:00 | 02:30-14:30 | `corporate_announcements_refresh` | Official NSE/BSE corporate announcements. |
 | Every 15 min | 08:00-20:00 | 02:30-14:30 | `stock_specific_news_refresh` | Stock-specific Google News RSS into raw event layer. |
+| Every 15 min | 08:05-20:10 | 02:35-14:40 | `event_ai_enrichment` | Rule enrichment for event type, sentiment, materiality; switch to AI mode after quota is arranged. |
 | Every 30 min | All day | All day | `news_refresh` | Market/media news. |
 | Every 30 min | 5 min after news | 5 min after news | `news_quality_checks` | Check news refresh recency and stock-level coverage. |
 | Monthly, day 1 | 06:00 | 00:30 | `index_membership_refresh` | Refresh index/sector universe. |

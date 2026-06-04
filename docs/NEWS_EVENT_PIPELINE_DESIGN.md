@@ -182,6 +182,14 @@ Examples of `event_type`:
 - `macro_geopolitical`
 - `market_mood`
 
+Implemented first enricher:
+
+- `backend/base/events/event_ai_enricher.py`
+- Uses Gemini when `GEMINI_API_KEY` is present.
+- Falls back to deterministic rules if AI is unavailable.
+- Stores `event_type`, `sentiment`, `materiality_score`, `confidence_score`, `time_horizon`, risk flags, drivers, and summaries.
+- Scheduler currently runs this in rules mode because the live Gemini free-tier quota was exhausted during validation; switch the scheduler to `--mode auto` or `--mode ai` after quota/billing is arranged.
+
 ### `news_source_health`
 
 Optional table, or continue using `data_quality_checks`.
@@ -245,7 +253,7 @@ The scheduler polls official announcements every 5 minutes from 08:00-20:00 IST 
 Stock-specific media news is implemented through `backend/base/events/stock_news_fetcher.py`.
 It queries Google News RSS by company aliases, stores raw articles in `market_news_raw`, and links them to symbols in `event_symbol_links`.
 
-Next implementation step: add attachment text extraction and AI enrichment.
+Next implementation step: add attachment text extraction and feature joins against price/volume/delivery.
 
 Minimum first version:
 
@@ -261,5 +269,5 @@ Minimum first version:
 After that:
 
 - Add attachment download and PDF/text extraction.
-- Add AI enrichment into `event_intelligence`.
+- Add AI enrichment into `event_intelligence`. Implemented.
 - Split current `stock_news` into display/derived output rather than raw source of truth.

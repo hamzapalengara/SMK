@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 from typing import Any, Dict, Iterable, Iterator, List, Optional
+import time
 
 import mysql.connector
 
@@ -11,20 +12,29 @@ from .config import get_database_config
 @contextmanager
 def get_conn(autocommit: bool = False) -> Iterator[mysql.connector.MySQLConnection]:
     cfg = get_database_config()
-    conn = mysql.connector.connect(
-        host=cfg.host,
-        port=cfg.port,
-        database=cfg.database,
-        user=cfg.user,
-        password=cfg.password,
-        connection_timeout=30,
-        charset="utf8mb4",
-        autocommit=autocommit,
-    )
+    conn = None
+    for attempt in range(1, 4):
+        try:
+            conn = mysql.connector.connect(
+                host=cfg.host,
+                port=cfg.port,
+                database=cfg.database,
+                user=cfg.user,
+                password=cfg.password,
+                connection_timeout=30,
+                charset="utf8mb4",
+                autocommit=autocommit,
+            )
+            break
+        except mysql.connector.Error:
+            if attempt == 3:
+                raise
+            time.sleep(1.5 * attempt)
     try:
         yield conn
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
 
 
 def fetch_all(sql: str, params: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:

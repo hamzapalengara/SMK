@@ -44,6 +44,7 @@ ANNOUNCEMENT_REFRESH_MAX_AGE_MINUTES = 20
 OFFICIAL_EVENT_START_TIME = time(8, 0)
 OFFICIAL_EVENT_END_TIME = time(20, 0)
 MIN_OFFICIAL_ANNOUNCEMENTS_24H = 1
+MIN_EVENT_INTELLIGENCE_24H = 1
 
 
 INSERT_SQL = """
@@ -531,6 +532,36 @@ def check_market_news_coverage(now: datetime) -> QualityResult:
     )
 
 
+def check_event_intelligence_coverage(now: datetime) -> QualityResult:
+    row = fetch_one(
+        """
+        SELECT COUNT(*) AS row_count,
+               COUNT(DISTINCT symbol) AS symbol_count,
+               MAX(processed_at) AS latest_processed_at
+        FROM event_intelligence
+        WHERE processed_at >= UTC_TIMESTAMP() - INTERVAL 24 HOUR
+        """
+    )
+    row_count = int(row.get("row_count") or 0)
+    symbol_count = int(row.get("symbol_count") or 0)
+    active_window = official_event_window_active(now)
+    ok = row_count >= MIN_EVENT_INTELLIGENCE_24H or not active_window
+    return QualityResult(
+        table_name="event_intelligence",
+        check_name="event_intelligence_coverage_24h",
+        status="pass" if ok else "warn",
+        severity="info" if ok else "warning",
+        rows_checked=row_count,
+        failed_count=0 if ok else 1,
+        summary=f"AI/rule event intelligence rows in last 24h: {row_count} across {symbol_count} symbols.",
+        details={
+            "min_event_intelligence_24h": MIN_EVENT_INTELLIGENCE_24H,
+            "latest_processed_at": row.get("latest_processed_at"),
+            "active_window": active_window,
+        },
+    )
+
+
 def check_stock_news_coverage(now: datetime) -> QualityResult:
     active_row = fetch_one(
         """
@@ -629,6 +660,7 @@ def selected_checks(scope: str) -> Iterable:
             check_news_refresh_recent,
             check_official_announcements_refresh_recent,
             check_official_announcements_coverage,
+            check_event_intelligence_coverage,
             check_market_news_coverage,
             check_stock_news_coverage,
         ]
@@ -642,6 +674,7 @@ def selected_checks(scope: str) -> Iterable:
         check_news_refresh_recent,
         check_official_announcements_refresh_recent,
         check_official_announcements_coverage,
+        check_event_intelligence_coverage,
         check_market_news_coverage,
         check_stock_news_coverage,
     ]

@@ -62,6 +62,14 @@ INSERT IGNORE INTO event_symbol_links (
 )
 """
 
+DELETE_GOOGLE_LINK_SQL = """
+DELETE FROM event_symbol_links
+WHERE event_source_table = 'market_news_raw'
+  AND event_id = %(event_id)s
+  AND symbol = %(symbol)s
+  AND match_method LIKE 'google_news_%%'
+"""
+
 SIGNAL_ACTIVE_SQL = """
 SELECT symbol
 FROM stock_signals
@@ -108,6 +116,36 @@ COMPANY_SUFFIX_RE = re.compile(
     flags=re.IGNORECASE,
 )
 
+GENERIC_SINGLE_WORD_ALIASES = {
+    "eternal",
+    "future",
+    "idea",
+    "global",
+    "network",
+    "central",
+    "union",
+    "yes",
+}
+
+CONTEXT_HEADLINE_PATTERNS = (
+    "stocks to watch",
+    "stock picks",
+    "buy, sell or hold",
+    "buy sell or hold",
+    "brokerage radar",
+    "top picks",
+    "top gainers",
+    "top losers",
+    "dividend watch",
+    "ex-dividend stocks",
+    "among top",
+    "among stocks",
+    "target prices",
+    "nifty 50",
+    "sensex",
+    "bank nifty",
+)
+
 
 @dataclass
 class SymbolProfile:
@@ -151,9 +189,20 @@ def normalize_company_alias(value: str) -> Optional[str]:
 
 def unique_aliases(company_name: str, symbol: str) -> List[str]:
     candidates = [company_name]
+    ltd_variant = re.sub(r"\bLimited\b", "Ltd", company_name, flags=re.IGNORECASE)
+    if ltd_variant != company_name:
+        candidates.append(ltd_variant)
+
     normalized = normalize_company_alias(company_name)
     if normalized:
-        candidates.append(normalized)
+        tokens = normalized.split()
+        is_generic_single = len(tokens) == 1 and normalized.lower() in GENERIC_SINGLE_WORD_ALIASES
+        if len(tokens) > 1 or not is_generic_single:
+            candidates.append(normalized)
+
+    symbol_like_alias = symbol.replace("-", " ").strip()
+    if len(symbol_like_alias) >= 4 and symbol_like_alias.lower() not in GENERIC_SINGLE_WORD_ALIASES:
+        candidates.append(symbol_like_alias)
 
     seen = set()
     aliases = []
@@ -163,7 +212,30 @@ def unique_aliases(company_name: str, symbol: str) -> List[str]:
         if cleaned and key not in seen:
             seen.add(key)
             aliases.append(cleaned)
-    return aliases[:2]
+    return aliases[:3]
+
+
+def visible_search_aliases(aliases: List[str]) -> List[str]:
+    filtered = []
+    for alias in aliases:
+        tokens = alias.split()
+        if len(tokens) == 1 and alias.lower() in GENERIC_SINGLE_WORD_ALIASES:
+            continue
+        filtered.append(alias)
+    return filtered or aliases[:1]
+
+
+def is_context_headline(headline: str) -> bool:
+    lowered = headline.lower()
+    return any(pattern in lowered for pattern in CONTEXT_HEADLINE_PATTERNS)
+
+
+def link_quality(headline: str, matched_alias: str, matched_in_headline: bool) -> tuple[str, float, int]:
+    if is_context_headline(headline):
+        return "google_news_context_alias", 0.58 if matched_in_headline else 0.48, 0
+    if matched_in_headline:
+        return "google_news_primary_alias", 0.90, 1
+    return "google_news_body_alias", 0.68, 0
 
 
 def load_symbol_profiles(limit: int) -> List[SymbolProfile]:
@@ -239,7 +311,7 @@ def publisher_from_entry(entry: Any) -> Optional[str]:
 
 
 def make_google_news_url(aliases: List[str], max_age_hours: int) -> str:
-    phrase_query = " OR ".join(f'"{alias}"' for alias in aliases)
+    phrase_query = " OR ".join(f'"{alias}"' for alias in visible_search_aliases(aliases))
     when = "1d" if max_age_hours <= 36 else f"{max(1, round(max_age_hours / 24))}d"
     query = f"({phrase_query}) (stock OR shares OR NSE OR BSE) when:{when}"
     return f"{GOOGLE_NEWS_BASE}?q={quote_plus(query)}&hl=en-IN&gl=IN&ceid=IN:en"
@@ -318,14 +390,15 @@ def collect_news_items(
                     "country": "IN",
                 }
 
-            confidence = 0.88 if matched_alias.lower() in headline.lower() else 0.76
+            matched_in_headline = matched_alias.lower() in headline.lower()
+            match_method, confidence, is_primary = link_quality(headline, matched_alias, matched_in_headline)
             links_by_hash.setdefault(content_hash, []).append(
                 {
                     "symbol": profile.symbol,
                     "company_name": profile.company_name,
-                    "match_method": "google_news_exact_alias",
+                    "match_method": match_method,
                     "confidence": confidence,
-                    "is_primary": 1,
+                    "is_primary": is_primary,
                 }
             )
             accepted_for_symbol += 1
@@ -358,6 +431,7 @@ def persist_news(news_by_hash: Dict[str, Dict[str, Any]], links_by_hash: Dict[st
                     continue
                 event_id = row["id"]
                 for link in links_by_hash.get(content_hash, []):
+                    cursor.execute(DELETE_GOOGLE_LINK_SQL, {**link, "event_id": event_id})
                     cursor.execute(INSERT_LINK_SQL, {**link, "event_id": event_id})
                     inserted_links += cursor.rowcount
             conn.commit()

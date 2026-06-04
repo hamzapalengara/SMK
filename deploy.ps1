@@ -67,6 +67,7 @@ scp -P $SSH_PORT .\backend\scheduler_runner.py "${SSH_ADDRESS}:${REMOTE_BACKEND}
 scp -P $SSH_PORT .\backend\scheduler_jobs.json "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\corporate_announcements_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\stock_news_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
+scp -P $SSH_PORT .\backend\event_ai_enricher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_intraday_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_intraday_signals.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_swing_intraday.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"

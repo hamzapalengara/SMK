@@ -90,6 +90,18 @@
       "timeout_minutes": 25
     },
     {
+      "id": "event_ai_enrichment",
+      "enabled": true,
+      "description": "Classify fresh official and media events with sentiment/materiality.",
+      "cron": "*/15 * * * *",
+      "window": {
+        "start": "08:05",
+        "end": "20:10"
+      },
+      "command": ["{python}", "{script_root}/event_ai_enricher.py", "--mode", "rules", "--limit", "50"],
+      "timeout_minutes": 25
+    },
+    {
       "id": "news_refresh",
       "enabled": true,
       "description": "Refresh stock and market news feed.",
