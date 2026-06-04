@@ -66,6 +66,18 @@
       "timeout_minutes": 45
     },
     {
+      "id": "corporate_announcements_refresh",
+      "enabled": true,
+      "description": "Refresh official NSE corporate announcements.",
+      "cron": "*/5 * * * *",
+      "window": {
+        "start": "08:00",
+        "end": "20:00"
+      },
+      "command": ["{python}", "{script_root}/corporate_announcements_fetcher.py"],
+      "timeout_minutes": 10
+    },
+    {
       "id": "news_refresh",
       "enabled": true,
       "description": "Refresh stock and market news feed.",

@@ -18,7 +18,7 @@ Strategies should consume these tables, not fetch raw data themselves.
 | `trading_calendar` | NSE holiday/trading calendar; inferred from bhavcopy availability | New `backend/base/reference/trading_calendar_updater.py` | Daily + annual refresh | Needed for reliable backfills and missing-data checks. |
 | `market_index_ohlcv` | yfinance index tickers; later official NSE index reports if practical | New `backend/base/reference/market_index_fetcher.py` | Daily after close + optional 15m during market | Needed for market context/regime. |
 | `symbol_universe_membership` | NSE index CSVs + current `nse_index_map` | New extension to index fetcher | Weekly/monthly | Keeps history instead of only current mapping. |
-| `corporate_announcements_raw` | NSE/BSE corporate announcements pages/API if available | New `backend/base/events/corporate_announcements_fetcher.py` | Every 15-30 min on trading days | Needed for AI event intelligence. |
+| `corporate_announcements_raw` | NSE official corporate announcements API first; BSE next | `backend/base/events/corporate_announcements_fetcher.py` | Every 5 min, 08:00-20:00 IST | Official event trigger source for AI event intelligence. |
 | `corporate_actions` | NSE/BSE corporate actions pages/files; later paid/official datasets if needed | New `backend/base/events/corporate_actions_fetcher.py` | Daily | Needed to avoid distorted price/volume comparisons. |
 | `data_quality_checks` | Internal checks over base tables | New `backend/base/quality/run_quality_checks.py` | After each major refresh | Needed for confidence and diagnostics. |
 
@@ -136,7 +136,8 @@ BSE corporate announcements
 Refresh:
 
 ```text
-Every 15-30 minutes on trading days.
+NSE official corporate announcements: every 5 minutes, 08:00-20:00 IST.
+BSE official announcements: planned next.
 ```
 
 Recommended separation:
@@ -188,12 +189,12 @@ This keeps Hostinger cron management to one NSE entry; adding/changing jobs beco
 | Every 15 min, Mon-Fri | 09:30-15:45 | 04:00-10:15 | `intraday_quality_checks` | Check whether live 5m bars are fresh enough during market hours. |
 | Mon-Fri | 19:05 | 13:35 | `daily_quality_checks` | Persist daily base completeness checks. |
 | Mon-Fri | 19:30 | 14:00 | `daily_legacy_swing_signals` | Current daily signal script until the new strategy layer replaces it. |
+| Every 5 min | 08:00-20:00 | 02:30-14:30 | `corporate_announcements_refresh` | Official NSE corporate announcements. |
 | Every 30 min | All day | All day | `news_refresh` | Market/media news. |
 | Every 30 min | 5 min after news | 5 min after news | `news_quality_checks` | Check news refresh recency and stock-level coverage. |
 | Monthly, day 1 | 06:00 | 00:30 | `index_membership_refresh` | Refresh index/sector universe. |
 | Weekly Sunday | 08:30 | 03:00 | `free_float_refresh` | Refresh free float from available source. |
 | Mon-Fri, later | 19:05 | 13:35 | `daily_strategy_runner` | Later: run daily feature/strategy pipeline. |
-| Every 30-60 min, later | Trading hours | Trading hours UTC | `corporate_announcements_refresh` | Official company announcements. |
 | Mon-Fri, later | 20:00 | 14:30 | `corporate_actions_refresh` | Corporate action refresh. |
 
 After enabling `run_scheduler.sh`, remove the old individual NSE cron entries from hPanel:

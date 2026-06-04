@@ -231,21 +231,26 @@ For event strategies:
 - Require price/volume/delivery confirmation.
 - Penalize conflicting sources or low confidence.
 
-## Next Implementation Step
+## Implementation Status
 
-Build `corporate_announcements_fetcher.py` for NSE first, then BSE.
+NSE official corporate announcements are implemented first through `backend/base/events/corporate_announcements_fetcher.py`.
+The scheduler polls NSE every 5 minutes from 08:00-20:00 IST and stores official rows in `corporate_announcements_raw`.
+
+Next implementation step: build the BSE fetcher, then add attachment text extraction and AI enrichment.
 
 Minimum first version:
 
-- Poll latest official announcements.
-- Store into `corporate_announcements_raw`.
-- Deduplicate by hash.
-- Link symbol directly from official row.
-- Write `data_load_runs`.
-- Add `data_quality_checks` for official-event freshness.
+- Poll latest official announcements. Implemented for NSE.
+- Store into `corporate_announcements_raw`. Implemented for NSE.
+- Deduplicate by hash. Implemented for NSE.
+- Link symbol directly from official row. Implemented for NSE.
+- Write `data_load_runs`. Implemented for NSE.
+- Add `data_quality_checks` for official-event freshness. Implemented for NSE.
 
 After that:
 
+- Add BSE official announcements.
+- Add attachment download and PDF/text extraction.
+- Add AI enrichment into `event_intelligence`.
 - Add `market_news_raw`.
 - Split current `stock_news` into display/derived output rather than raw source of truth.
-- Add AI enrichment into `event_intelligence`.

@@ -54,7 +54,7 @@ Write-Host ""
 
 # 3. DEPLOY BACKEND (PYTHON)
 Write-Host "-> Deploying Backend (Python Cron Scripts) to $REMOTE_BACKEND..." -ForegroundColor Yellow
-ssh -p $SSH_PORT $SSH_ADDRESS "mkdir -p ${REMOTE_BACKEND}/core ${REMOTE_BACKEND}/signals ${REMOTE_BACKEND}/strategies ${REMOTE_BACKEND}/base/daily ${REMOTE_BACKEND}/base/intraday ${REMOTE_BACKEND}/base/reference ${REMOTE_BACKEND}/base/quality ${REMOTE_BACKEND}/derived/swing ${REMOTE_BACKEND}/derived/intraday ${REMOTE_BACKEND}/derived/news ${REMOTE_BACKEND}/diagnostics"
+ssh -p $SSH_PORT $SSH_ADDRESS "mkdir -p ${REMOTE_BACKEND}/core ${REMOTE_BACKEND}/signals ${REMOTE_BACKEND}/strategies ${REMOTE_BACKEND}/base/daily ${REMOTE_BACKEND}/base/intraday ${REMOTE_BACKEND}/base/reference ${REMOTE_BACKEND}/base/quality ${REMOTE_BACKEND}/base/events ${REMOTE_BACKEND}/derived/swing ${REMOTE_BACKEND}/derived/intraday ${REMOTE_BACKEND}/derived/news ${REMOTE_BACKEND}/diagnostics"
 scp -P $SSH_PORT .\backend\_compat.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_signals.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
@@ -65,6 +65,7 @@ scp -P $SSH_PORT .\backend\trading_calendar_updater.py "${SSH_ADDRESS}:${REMOTE_
 scp -P $SSH_PORT .\backend\run_quality_checks.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\scheduler_runner.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\scheduler_jobs.json "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
+scp -P $SSH_PORT .\backend\corporate_announcements_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_intraday_fetcher.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_intraday_signals.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
 scp -P $SSH_PORT .\backend\nse_swing_intraday.py "${SSH_ADDRESS}:${REMOTE_BACKEND}/"
@@ -76,6 +77,7 @@ scp -P $SSH_PORT -r .\backend\base\daily\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/bas
 scp -P $SSH_PORT -r .\backend\base\intraday\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/base/intraday/"
 scp -P $SSH_PORT -r .\backend\base\reference\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/base/reference/"
 scp -P $SSH_PORT -r .\backend\base\quality\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/base/quality/"
+scp -P $SSH_PORT -r .\backend\base\events\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/base/events/"
 scp -P $SSH_PORT -r .\backend\derived\swing\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/derived/swing/"
 scp -P $SSH_PORT -r .\backend\derived\intraday\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/derived/intraday/"
 scp -P $SSH_PORT -r .\backend\derived\news\* "${SSH_ADDRESS}:${REMOTE_BACKEND}/derived/news/"

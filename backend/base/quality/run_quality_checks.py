@@ -40,6 +40,10 @@ MIN_INTRADAY_COMPLETE_SYMBOLS = 450
 NEWS_REFRESH_MAX_AGE_MINUTES = 75
 MIN_MARKET_NEWS_24H = 5
 MIN_MARKET_NEWS_SOURCES_24H = 2
+ANNOUNCEMENT_REFRESH_MAX_AGE_MINUTES = 20
+OFFICIAL_EVENT_START_TIME = time(8, 0)
+OFFICIAL_EVENT_END_TIME = time(20, 0)
+MIN_OFFICIAL_ANNOUNCEMENTS_24H = 1
 
 
 INSERT_SQL = """
@@ -411,6 +415,80 @@ def check_news_refresh_recent(now: datetime) -> QualityResult:
     )
 
 
+def official_event_window_active(now: datetime) -> bool:
+    return now.weekday() < 5 and OFFICIAL_EVENT_START_TIME <= now.time() <= OFFICIAL_EVENT_END_TIME
+
+
+def check_official_announcements_refresh_recent(now: datetime) -> QualityResult:
+    since = datetime.utcnow() - timedelta(minutes=ANNOUNCEMENT_REFRESH_MAX_AGE_MINUTES)
+    row = fetch_one(
+        """
+        SELECT COUNT(*) AS success_count,
+               MAX(started_at) AS latest_started_at
+        FROM data_load_runs
+        WHERE pipeline_name = 'corporate_announcements_fetcher'
+          AND status = 'success'
+          AND started_at >= %(since)s
+        """,
+        {"since": since},
+    )
+    success_count = int(row.get("success_count") or 0)
+    active_window = official_event_window_active(now)
+    ok = success_count > 0 or not active_window
+    return QualityResult(
+        table_name="data_load_runs",
+        check_name="official_announcements_refresh_recent",
+        status="pass" if ok else "warn",
+        severity="info" if ok else "warning",
+        rows_checked=success_count,
+        failed_count=0 if ok else 1,
+        summary=(
+            f"Successful official announcement refresh runs in last "
+            f"{ANNOUNCEMENT_REFRESH_MAX_AGE_MINUTES} minutes: {success_count}."
+        ),
+        details={
+            "since": since,
+            "latest_started_at": row.get("latest_started_at"),
+            "active_window": active_window,
+            "window_start": str(OFFICIAL_EVENT_START_TIME),
+            "window_end": str(OFFICIAL_EVENT_END_TIME),
+        },
+    )
+
+
+def check_official_announcements_coverage(now: datetime) -> QualityResult:
+    row = fetch_one(
+        """
+        SELECT COUNT(*) AS row_count,
+               COUNT(DISTINCT symbol) AS symbol_count,
+               MAX(announcement_dt) AS latest_announcement_dt,
+               MAX(fetched_at) AS latest_fetched_at
+        FROM corporate_announcements_raw
+        WHERE source = 'NSE'
+          AND fetched_at >= UTC_TIMESTAMP() - INTERVAL 24 HOUR
+        """
+    )
+    row_count = int(row.get("row_count") or 0)
+    symbol_count = int(row.get("symbol_count") or 0)
+    active_window = official_event_window_active(now)
+    ok = row_count >= MIN_OFFICIAL_ANNOUNCEMENTS_24H or not active_window
+    return QualityResult(
+        table_name="corporate_announcements_raw",
+        check_name="official_announcements_coverage_24h",
+        status="pass" if ok else "warn",
+        severity="info" if ok else "warning",
+        rows_checked=row_count,
+        failed_count=0 if ok else 1,
+        summary=f"Official NSE announcement rows captured in last 24h: {row_count} across {symbol_count} symbols.",
+        details={
+            "min_official_announcements_24h": MIN_OFFICIAL_ANNOUNCEMENTS_24H,
+            "latest_announcement_dt": row.get("latest_announcement_dt"),
+            "latest_fetched_at": row.get("latest_fetched_at"),
+            "active_window": active_window,
+        },
+    )
+
+
 def check_market_news_coverage(now: datetime) -> QualityResult:
     row = fetch_one(
         """
@@ -518,7 +596,13 @@ def selected_checks(scope: str) -> Iterable:
     if scope == "intraday":
         return [check_intraday_freshness, check_scheduler_recent]
     if scope == "news":
-        return [check_news_refresh_recent, check_market_news_coverage, check_stock_news_coverage]
+        return [
+            check_news_refresh_recent,
+            check_official_announcements_refresh_recent,
+            check_official_announcements_coverage,
+            check_market_news_coverage,
+            check_stock_news_coverage,
+        ]
     return [
         check_calendar_window,
         check_daily_bhavcopy,
@@ -527,6 +611,8 @@ def selected_checks(scope: str) -> Iterable:
         check_intraday_freshness,
         check_scheduler_recent,
         check_news_refresh_recent,
+        check_official_announcements_refresh_recent,
+        check_official_announcements_coverage,
         check_market_news_coverage,
         check_stock_news_coverage,
     ]
