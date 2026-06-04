@@ -395,7 +395,11 @@ def check_news_refresh_recent(now: datetime) -> QualityResult:
         SELECT COUNT(*) AS success_count,
                MAX(started_at) AS latest_started_at
         FROM data_load_runs
-        WHERE pipeline_name = 'scheduler_news_refresh'
+        WHERE pipeline_name IN (
+            'scheduler_news_refresh',
+            'stock_news_fetcher',
+            'scheduler_stock_specific_news_refresh'
+        )
           AND status = 'success'
           AND started_at >= %(since)s
         """,
@@ -461,15 +465,17 @@ def check_official_announcements_coverage(now: datetime) -> QualityResult:
         """
         SELECT COUNT(*) AS row_count,
                COUNT(DISTINCT symbol) AS symbol_count,
+               COUNT(DISTINCT source) AS source_count,
                MAX(announcement_dt) AS latest_announcement_dt,
                MAX(fetched_at) AS latest_fetched_at
         FROM corporate_announcements_raw
-        WHERE source = 'NSE'
+        WHERE source IN ('NSE', 'BSE')
           AND fetched_at >= UTC_TIMESTAMP() - INTERVAL 24 HOUR
         """
     )
     row_count = int(row.get("row_count") or 0)
     symbol_count = int(row.get("symbol_count") or 0)
+    source_count = int(row.get("source_count") or 0)
     active_window = official_event_window_active(now)
     ok = row_count >= MIN_OFFICIAL_ANNOUNCEMENTS_24H or not active_window
     return QualityResult(
@@ -479,9 +485,13 @@ def check_official_announcements_coverage(now: datetime) -> QualityResult:
         severity="info" if ok else "warning",
         rows_checked=row_count,
         failed_count=0 if ok else 1,
-        summary=f"Official NSE announcement rows captured in last 24h: {row_count} across {symbol_count} symbols.",
+        summary=(
+            f"Official NSE/BSE announcement rows captured in last 24h: "
+            f"{row_count} across {symbol_count} symbols and {source_count} sources."
+        ),
         details={
             "min_official_announcements_24h": MIN_OFFICIAL_ANNOUNCEMENTS_24H,
+            "source_count": source_count,
             "latest_announcement_dt": row.get("latest_announcement_dt"),
             "latest_fetched_at": row.get("latest_fetched_at"),
             "active_window": active_window,
@@ -540,25 +550,44 @@ def check_stock_news_coverage(now: datetime) -> QualityResult:
           AND published_at >= UTC_TIMESTAMP() - INTERVAL 72 HOUR
         """
     )
+    linked_row = fetch_one(
+        """
+        SELECT COUNT(*) AS linked_news_rows,
+               COUNT(DISTINCT l.symbol) AS linked_symbol_count,
+               MAX(n.published_at) AS latest_linked_published_at
+        FROM event_symbol_links l
+        INNER JOIN market_news_raw n ON n.id = l.event_id
+        WHERE l.event_source_table = 'market_news_raw'
+          AND n.published_at >= UTC_TIMESTAMP() - INTERVAL 72 HOUR
+        """
+    )
     active_count = int(active_row.get("active_count") or 0)
     stock_news_rows = int(news_row.get("stock_news_rows") or 0)
     symbol_count = int(news_row.get("symbol_count") or 0)
-    ok = active_count == 0 or symbol_count > 0
+    linked_news_rows = int(linked_row.get("linked_news_rows") or 0)
+    linked_symbol_count = int(linked_row.get("linked_symbol_count") or 0)
+    covered_symbols = max(symbol_count, linked_symbol_count)
+    total_rows = stock_news_rows + linked_news_rows
+    ok = active_count == 0 or covered_symbols > 0
     return QualityResult(
-        table_name="stock_news",
+        table_name="market_news_raw",
         check_name="stock_news_coverage_72h",
         status="pass" if ok else "warn",
         severity="info" if ok else "warning",
-        rows_checked=stock_news_rows,
+        rows_checked=total_rows,
         failed_count=0 if ok else max(active_count, 1),
         summary=(
-            f"Stock-level news rows in last 72h: {stock_news_rows} "
-            f"for {symbol_count}/{active_count} signal-active symbols."
+            f"Stock-level news rows in last 72h: {total_rows} "
+            f"for {covered_symbols}/{active_count} signal-active symbols."
         ),
         details={
             "active_symbol_count": active_count,
+            "legacy_stock_news_rows": stock_news_rows,
             "stock_news_symbol_count": symbol_count,
+            "linked_market_news_rows": linked_news_rows,
+            "linked_market_news_symbol_count": linked_symbol_count,
             "latest_published_at": news_row.get("latest_published_at"),
+            "latest_linked_published_at": linked_row.get("latest_linked_published_at"),
         },
     )
 

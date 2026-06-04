@@ -90,6 +90,10 @@ def main() -> int:
             "corporate_announcements_raw",
             "corporate_actions",
             "data_quality_checks",
+            "symbol_aliases",
+            "market_news_raw",
+            "event_symbol_links",
+            "event_intelligence",
         ]
         cursor.execute(
             "SHOW TABLES WHERE "

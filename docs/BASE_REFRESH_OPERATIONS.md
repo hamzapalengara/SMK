@@ -13,12 +13,16 @@ Strategies should consume these tables, not fetch raw data themselves.
 | `intraday_ohlcv` | yfinance 5m `.NS` bars | `backend/base/intraday/nse_intraday_fetcher.py` | Every 15 min during market hours; daily after close | Existing. Keep `tf='5m'`. |
 | `stock_master` | yfinance float shares; later official shareholding data | `backend/base/reference/nse_free_float_updater.py` | Weekly/monthly | Existing. Free-float does not need intraday refresh. |
 | `nse_index_map` | NSE index constituent CSVs | `backend/base/reference/nse_index_fetcher.py` | Weekly/monthly | Existing. Index changes are infrequent; monthly is enough. |
-| `stock_news` | RSS/yfinance news + Gemini summary | `backend/derived/news/nse_news_fetcher.py` now; later move under base/events | Every 30-60 min on trading days | Existing but should become event/news base input. |
+| `stock_news` | RSS/yfinance news + Gemini summary | `backend/derived/news/nse_news_fetcher.py` | Every 30-60 min | Existing derived/display table; not strategy-grade raw input. |
 | `data_load_runs` | Internal pipeline run metadata | Shared helper/wrapper | Every base script run | New. Track success/failure, rows, and metadata. |
 | `trading_calendar` | NSE holiday/trading calendar; inferred from bhavcopy availability | New `backend/base/reference/trading_calendar_updater.py` | Daily + annual refresh | Needed for reliable backfills and missing-data checks. |
 | `market_index_ohlcv` | yfinance index tickers; later official NSE index reports if practical | New `backend/base/reference/market_index_fetcher.py` | Daily after close + optional 15m during market | Needed for market context/regime. |
 | `symbol_universe_membership` | NSE index CSVs + current `nse_index_map` | New extension to index fetcher | Weekly/monthly | Keeps history instead of only current mapping. |
-| `corporate_announcements_raw` | NSE official corporate announcements API first; BSE next | `backend/base/events/corporate_announcements_fetcher.py` | Every 5 min, 08:00-20:00 IST | Official event trigger source for AI event intelligence. |
+| `corporate_announcements_raw` | NSE and BSE official corporate announcement APIs | `backend/base/events/corporate_announcements_fetcher.py` | Every 5 min, 08:00-20:00 IST | Official event trigger source for AI event intelligence. |
+| `market_news_raw` | Google News RSS stock-specific searches first; source-diverse feeds later | `backend/base/events/stock_news_fetcher.py` | Every 15 min, 08:00-20:00 IST | Raw media/news layer for symbol-linked narratives. |
+| `symbol_aliases` | `stock_master.company_name` derived aliases | `backend/base/events/stock_news_fetcher.py` | Refreshed during stock news fetch | Maps symbols to company names/short names for news search. |
+| `event_symbol_links` | Rule-based symbol matching now; AI matching later | `backend/base/events/stock_news_fetcher.py` | Every stock news fetch | Links raw news/events to symbols with confidence. |
+| `event_intelligence` | AI enrichment output | Future `backend/base/events/event_ai_enricher.py` | Every 5-15 min later | Materiality, sentiment, event type, risk flags. |
 | `corporate_actions` | NSE/BSE corporate actions pages/files; later paid/official datasets if needed | New `backend/base/events/corporate_actions_fetcher.py` | Daily | Needed to avoid distorted price/volume comparisons. |
 | `data_quality_checks` | Internal checks over base tables | New `backend/base/quality/run_quality_checks.py` | After each major refresh | Needed for confidence and diagnostics. |
 
@@ -143,7 +147,9 @@ BSE official announcements: planned next.
 Recommended separation:
 
 - `corporate_announcements_raw`: official raw events.
-- `stock_news`: market/media news.
+- `market_news_raw`: raw stock-specific and market media news.
+- `event_symbol_links`: symbol mapping for raw articles/events.
+- `stock_news`: derived/display output.
 - `event_intelligence`: AI-enriched interpretation later.
 
 ### Corporate Actions
@@ -189,7 +195,8 @@ This keeps Hostinger cron management to one NSE entry; adding/changing jobs beco
 | Every 15 min, Mon-Fri | 09:30-15:45 | 04:00-10:15 | `intraday_quality_checks` | Check whether live 5m bars are fresh enough during market hours. |
 | Mon-Fri | 19:05 | 13:35 | `daily_quality_checks` | Persist daily base completeness checks. |
 | Mon-Fri | 19:30 | 14:00 | `daily_legacy_swing_signals` | Current daily signal script until the new strategy layer replaces it. |
-| Every 5 min | 08:00-20:00 | 02:30-14:30 | `corporate_announcements_refresh` | Official NSE corporate announcements. |
+| Every 5 min | 08:00-20:00 | 02:30-14:30 | `corporate_announcements_refresh` | Official NSE/BSE corporate announcements. |
+| Every 15 min | 08:00-20:00 | 02:30-14:30 | `stock_specific_news_refresh` | Stock-specific Google News RSS into raw event layer. |
 | Every 30 min | All day | All day | `news_refresh` | Market/media news. |
 | Every 30 min | 5 min after news | 5 min after news | `news_quality_checks` | Check news refresh recency and stock-level coverage. |
 | Monthly, day 1 | 06:00 | 00:30 | `index_membership_refresh` | Refresh index/sector universe. |

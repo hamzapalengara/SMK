@@ -68,7 +68,7 @@
     {
       "id": "corporate_announcements_refresh",
       "enabled": true,
-      "description": "Refresh official NSE corporate announcements.",
+      "description": "Refresh official NSE/BSE corporate announcements.",
       "cron": "*/5 * * * *",
       "window": {
         "start": "08:00",
@@ -76,6 +76,18 @@
       },
       "command": ["{python}", "{script_root}/corporate_announcements_fetcher.py"],
       "timeout_minutes": 10
+    },
+    {
+      "id": "stock_specific_news_refresh",
+      "enabled": true,
+      "description": "Refresh stock-specific media news into the raw event layer.",
+      "cron": "*/15 * * * *",
+      "window": {
+        "start": "08:00",
+        "end": "20:00"
+      },
+      "command": ["{python}", "{script_root}/stock_news_fetcher.py", "--max-symbols", "50", "--max-entries-per-symbol", "3"],
+      "timeout_minutes": 25
     },
     {
       "id": "news_refresh",

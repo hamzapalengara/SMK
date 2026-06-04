@@ -111,6 +111,12 @@ created_at
 
 This keeps media news separate from official filings, so a strategy can treat them differently.
 
+Implemented first source:
+
+- Google News RSS stock-specific search using `stock_master.company_name` aliases.
+- Raw rows are stored once in `market_news_raw`.
+- Stock links are stored in `event_symbol_links` with `match_method='google_news_exact_alias'`.
+
 ### `event_symbol_links`
 
 Maps events/news to symbols.
@@ -233,24 +239,27 @@ For event strategies:
 
 ## Implementation Status
 
-NSE official corporate announcements are implemented first through `backend/base/events/corporate_announcements_fetcher.py`.
-The scheduler polls NSE every 5 minutes from 08:00-20:00 IST and stores official rows in `corporate_announcements_raw`.
+NSE and BSE official corporate announcements are implemented through `backend/base/events/corporate_announcements_fetcher.py`.
+The scheduler polls official announcements every 5 minutes from 08:00-20:00 IST and stores official rows in `corporate_announcements_raw`.
 
-Next implementation step: build the BSE fetcher, then add attachment text extraction and AI enrichment.
+Stock-specific media news is implemented through `backend/base/events/stock_news_fetcher.py`.
+It queries Google News RSS by company aliases, stores raw articles in `market_news_raw`, and links them to symbols in `event_symbol_links`.
+
+Next implementation step: add attachment text extraction and AI enrichment.
 
 Minimum first version:
 
-- Poll latest official announcements. Implemented for NSE.
-- Store into `corporate_announcements_raw`. Implemented for NSE.
-- Deduplicate by hash. Implemented for NSE.
-- Link symbol directly from official row. Implemented for NSE.
-- Write `data_load_runs`. Implemented for NSE.
-- Add `data_quality_checks` for official-event freshness. Implemented for NSE.
+- Poll latest official announcements. Implemented for NSE and BSE.
+- Store into `corporate_announcements_raw`. Implemented for NSE and BSE.
+- Deduplicate by hash. Implemented for NSE and BSE.
+- Link symbol directly from official row. Implemented for NSE; BSE maps from BSE URL slug/scrip code.
+- Write `data_load_runs`. Implemented.
+- Add `data_quality_checks` for official-event freshness. Implemented.
+- Fetch stock-specific media news. Implemented with Google News RSS.
+- Store raw media news and symbol links. Implemented.
 
 After that:
 
-- Add BSE official announcements.
 - Add attachment download and PDF/text extraction.
 - Add AI enrichment into `event_intelligence`.
-- Add `market_news_raw`.
 - Split current `stock_news` into display/derived output rather than raw source of truth.
