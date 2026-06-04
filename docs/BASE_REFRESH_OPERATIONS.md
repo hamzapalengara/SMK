@@ -184,11 +184,13 @@ This keeps Hostinger cron management to one NSE entry; adding/changing jobs beco
 |---|---:|---:|---|---|
 | Every 5 min, Mon-Fri | 09:15-15:40 | 03:45-10:10 | `intraday_market_loop` | Fetch 5m bars and current intraday derived scripts. |
 | Mon-Fri | 18:55 | 13:25 | `daily_base_refresh` | Daily bhavcopy load followed by daily market index OHLCV. |
+| Daily | 09:05, 19:05 | 03:35, 13:35 | `trading_calendar_update` | Refresh inferred trading calendar plus loaded/pending/missing statuses. |
+| Every 15 min, Mon-Fri | 09:30-15:45 | 04:00-10:15 | `intraday_quality_checks` | Check whether live 5m bars are fresh enough during market hours. |
+| Mon-Fri | 19:05 | 13:35 | `daily_quality_checks` | Persist daily base completeness checks. |
 | Mon-Fri | 19:30 | 14:00 | `daily_legacy_swing_signals` | Current daily signal script until the new strategy layer replaces it. |
 | Every 30 min | All day | All day | `news_refresh` | Market/media news. |
 | Monthly, day 1 | 06:00 | 00:30 | `index_membership_refresh` | Refresh index/sector universe. |
 | Weekly Sunday | 08:30 | 03:00 | `free_float_refresh` | Refresh free float from available source. |
-| Mon-Fri, later | 19:00 | 13:30 | `daily_quality_checks` | Daily data completeness checks. |
 | Mon-Fri, later | 19:05 | 13:35 | `daily_strategy_runner` | Later: run daily feature/strategy pipeline. |
 | Every 30-60 min, later | Trading hours | Trading hours UTC | `corporate_announcements_refresh` | Official company announcements. |
 | Mon-Fri, later | 20:00 | 14:30 | `corporate_actions_refresh` | Corporate action refresh. |

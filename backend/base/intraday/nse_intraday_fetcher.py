@@ -258,7 +258,7 @@ def extract_5m_bars(df: pd.DataFrame, symbol: str) -> pd.DataFrame:
 
 
 # ── Upsert ────────────────────────────────────────────────────────────────────
-def upsert_bars(conn, cursor, symbol: str, tf: str, bars_df: pd.DataFrame, dry_run: bool) -> int:
+def upsert_bars(conn, symbol: str, tf: str, bars_df: pd.DataFrame, dry_run: bool) -> int:
     if bars_df.empty or dry_run:
         return 0
     rows = []
@@ -274,8 +274,29 @@ def upsert_bars(conn, cursor, symbol: str, tf: str, bars_df: pd.DataFrame, dry_r
             int(row["volume"])             if pd.notna(row["volume"]) else None,
         ))
     if rows:
-        cursor.executemany(UPSERT_SQL, rows)
-        conn.commit()
+        cursor = conn.cursor()
+        try:
+            try:
+                conn.ping(reconnect=True, attempts=3, delay=2)
+            except mysql.connector.Error:
+                log.warning("MySQL ping failed before %s upsert; reconnecting.", symbol)
+                conn.reconnect(attempts=3, delay=2)
+
+            cursor.executemany(UPSERT_SQL, rows)
+            conn.commit()
+        except mysql.connector.Error as exc:
+            conn.rollback()
+            if getattr(exc, "errno", None) in (2006, 2013, 2055):
+                log.warning("MySQL connection dropped during %s upsert; retrying once.", symbol)
+                cursor.close()
+                conn.reconnect(attempts=3, delay=2)
+                cursor = conn.cursor()
+                cursor.executemany(UPSERT_SQL, rows)
+                conn.commit()
+            else:
+                raise
+        finally:
+            cursor.close()
     return len(rows)
 
 
@@ -302,7 +323,6 @@ def run_fetch(conn, symbols: list, date_chunks: list, dry_run: bool):
       - Batch-download 5m bars for all symbols
       - Extract, clean, upsert 5m bars
     """
-    cursor = conn.cursor()
     ensure_table(conn)
 
     total_5m = 0
@@ -332,7 +352,7 @@ def run_fetch(conn, symbols: list, date_chunks: list, dry_run: bool):
                     continue
 
                 # Upsert 5m
-                n5 = upsert_bars(conn, cursor, sym, "5m", bars_5m, dry_run)
+                n5 = upsert_bars(conn, sym, "5m", bars_5m, dry_run)
                 total_5m += n5
 
                 if n5 > 0:
@@ -341,7 +361,6 @@ def run_fetch(conn, symbols: list, date_chunks: list, dry_run: bool):
             if i + BATCH_SIZE < len(symbols):
                 time.sleep(SLEEP_SECS)
 
-    cursor.close()
     log.info("Done. 5m bars: %d  |  Skipped: %d", total_5m, skipped)
 
 

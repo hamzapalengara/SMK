@@ -30,6 +30,34 @@
       "timeout_minutes": 45
     },
     {
+      "id": "trading_calendar_update",
+      "enabled": true,
+      "description": "Refresh inferred trading calendar and loaded/pending/missing statuses.",
+      "cron": "5 9,19 * * *",
+      "command": ["{python}", "{script_root}/trading_calendar_updater.py"],
+      "timeout_minutes": 10
+    },
+    {
+      "id": "intraday_quality_checks",
+      "enabled": true,
+      "description": "Check live intraday data freshness during market hours.",
+      "cron": "*/15 * * * 1-5",
+      "window": {
+        "start": "09:20",
+        "end": "15:45"
+      },
+      "command": ["{python}", "{script_root}/run_quality_checks.py", "--scope", "intraday"],
+      "timeout_minutes": 10
+    },
+    {
+      "id": "daily_quality_checks",
+      "enabled": true,
+      "description": "Check daily base layer completeness after the daily refresh.",
+      "cron": "5 19 * * 1-5",
+      "command": ["{python}", "{script_root}/run_quality_checks.py", "--scope", "daily"],
+      "timeout_minutes": 10
+    },
+    {
       "id": "daily_legacy_swing_signals",
       "enabled": true,
       "description": "Run the existing daily swing signal script until the new strategy layer replaces it.",

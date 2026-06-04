@@ -1,0 +1,426 @@
+"""Run base-layer quality checks and persist results."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import Any, Dict, Iterable, List, Optional
+from zoneinfo import ZoneInfo
+import argparse
+import json
+import sys
+
+
+for parent in Path(__file__).resolve().parents:
+    if (parent / "core").exists():
+        sys.path.insert(0, str(parent))
+        break
+
+from core.db import execute_many, fetch_all
+from core.logging import get_logger
+from core.run_tracking import track_data_load
+
+
+log = get_logger(__name__)
+
+IST = ZoneInfo("Asia/Kolkata")
+DAILY_DUE_TIME = time(18, 55)
+MARKET_OPEN_TIME = time(9, 15)
+REAL_BAR_START_TIME = time(9, 20)
+MARKET_CLOSE_TIME = time(15, 30)
+INTRADAY_FIRST_BAR_GRACE = time(9, 40)
+INTRADAY_FRESHNESS_MINUTES = 45
+MIN_DAILY_ROWS = 2500
+MIN_EQ_ROWS = 1200
+MAX_DELIVERY_NULL_RATE = 0.10
+MIN_INDEX_COUNT = 6
+MIN_INTRADAY_SYMBOLS_AFTER_OPEN = 25
+
+
+INSERT_SQL = """
+INSERT INTO data_quality_checks (
+    check_dt, trade_date, table_name, check_name, status,
+    severity, rows_checked, failed_count, summary, details_json
+) VALUES (
+    %(check_dt)s, %(trade_date)s, %(table_name)s, %(check_name)s, %(status)s,
+    %(severity)s, %(rows_checked)s, %(failed_count)s, %(summary)s, %(details_json)s
+)
+"""
+
+
+@dataclass
+class QualityResult:
+    table_name: str
+    check_name: str
+    status: str
+    severity: str
+    summary: str
+    trade_date: Optional[date] = None
+    rows_checked: Optional[int] = None
+    failed_count: Optional[int] = None
+    details: Dict[str, Any] = field(default_factory=dict)
+
+    def to_record(self, check_dt: datetime) -> dict:
+        return {
+            "check_dt": check_dt.replace(tzinfo=None),
+            "trade_date": self.trade_date,
+            "table_name": self.table_name,
+            "check_name": self.check_name,
+            "status": self.status,
+            "severity": self.severity,
+            "rows_checked": self.rows_checked,
+            "failed_count": self.failed_count,
+            "summary": self.summary,
+            "details_json": json.dumps(self.details, default=json_default),
+        }
+
+
+def json_default(value: Any) -> str:
+    if isinstance(value, (date, datetime, Decimal)):
+        return str(value)
+    return str(value)
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Run base-layer data quality checks.")
+    parser.add_argument("--scope", choices=["all", "daily", "intraday"], default="all")
+    parser.add_argument("--dry-run", action="store_true")
+    return parser.parse_args()
+
+
+def now_ist() -> datetime:
+    return datetime.now(IST)
+
+
+def is_weekend(value: date) -> bool:
+    return value.weekday() >= 5
+
+
+def previous_business_day(value: date) -> date:
+    current = value - timedelta(days=1)
+    while is_weekend(current):
+        current -= timedelta(days=1)
+    return current
+
+
+def expected_daily_date(now: datetime) -> date:
+    today = now.date()
+    if is_weekend(today):
+        return previous_business_day(today)
+    if now.time() >= DAILY_DUE_TIME:
+        return today
+    return previous_business_day(today)
+
+
+def fetch_one(sql: str, params: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    rows = fetch_all(sql, params)
+    return rows[0] if rows else {}
+
+
+def status_result(ok: bool, pending: bool = False) -> tuple[str, str]:
+    if ok:
+        return "pass", "info"
+    if pending:
+        return "pending", "info"
+    return "fail", "critical"
+
+
+def check_calendar_window(now: datetime) -> QualityResult:
+    start = now.date() - timedelta(days=7)
+    end = now.date() + timedelta(days=7)
+    row = fetch_one(
+        """
+        SELECT COUNT(*) AS row_count
+        FROM trading_calendar
+        WHERE exchange = 'NSE'
+          AND trade_date BETWEEN %(start)s AND %(end)s
+        """,
+        {"start": start, "end": end},
+    )
+    row_count = int(row.get("row_count") or 0)
+    ok = row_count >= 10
+    status, severity = status_result(ok)
+    return QualityResult(
+        table_name="trading_calendar",
+        check_name="calendar_window_populated",
+        status=status,
+        severity=severity,
+        rows_checked=row_count,
+        failed_count=0 if ok else 1,
+        summary=f"Trading calendar rows in +/-7 day window: {row_count}.",
+        details={"start": start, "end": end},
+    )
+
+
+def check_daily_bhavcopy(now: datetime) -> QualityResult:
+    expected = expected_daily_date(now)
+    row = fetch_one(
+        """
+        SELECT MAX(trade_date) AS latest_trade_date
+        FROM nse_bhav_data
+        """
+    )
+    latest = row.get("latest_trade_date")
+    count_row = fetch_one(
+        """
+        SELECT COUNT(*) AS row_count
+        FROM nse_bhav_data
+        WHERE trade_date = %(trade_date)s
+        """,
+        {"trade_date": latest},
+    )
+    row_count = int(count_row.get("row_count") or 0)
+    ok = latest is not None and latest >= expected and row_count >= MIN_DAILY_ROWS
+    pending = now.time() < DAILY_DUE_TIME and latest == previous_business_day(now.date())
+    status, severity = status_result(ok, pending=pending)
+    return QualityResult(
+        table_name="nse_bhav_data",
+        check_name="daily_bhavcopy_current",
+        trade_date=latest,
+        status=status,
+        severity=severity,
+        rows_checked=row_count,
+        failed_count=0 if ok or pending else 1,
+        summary=f"Latest daily bhavcopy date is {latest}; expected at least {expected}.",
+        details={"expected_trade_date": expected, "min_rows": MIN_DAILY_ROWS, "daily_due_time": str(DAILY_DUE_TIME)},
+    )
+
+
+def check_delivery_fields(now: datetime) -> QualityResult:
+    expected = expected_daily_date(now)
+    row = fetch_one(
+        """
+        SELECT COUNT(*) AS eq_rows,
+               SUM(CASE WHEN deliv_qty IS NULL OR deliv_per IS NULL THEN 1 ELSE 0 END) AS missing_delivery
+        FROM nse_bhav_data
+        WHERE trade_date = %(trade_date)s
+          AND series = 'EQ'
+        """,
+        {"trade_date": expected},
+    )
+    eq_rows = int(row.get("eq_rows") or 0)
+    missing = int(row.get("missing_delivery") or 0)
+    null_rate = missing / eq_rows if eq_rows else 1.0
+    pending = now.time() < DAILY_DUE_TIME and eq_rows == 0
+    ok = eq_rows >= MIN_EQ_ROWS and null_rate <= MAX_DELIVERY_NULL_RATE
+    status, severity = status_result(ok, pending=pending)
+    return QualityResult(
+        table_name="nse_bhav_data",
+        check_name="delivery_fields_available",
+        trade_date=expected,
+        status=status,
+        severity=severity,
+        rows_checked=eq_rows,
+        failed_count=missing,
+        summary=f"Delivery data missing for {missing}/{eq_rows} EQ rows on {expected}.",
+        details={"max_null_rate": MAX_DELIVERY_NULL_RATE, "actual_null_rate": round(null_rate, 4)},
+    )
+
+
+def check_market_index_daily(now: datetime) -> QualityResult:
+    expected = expected_daily_date(now)
+    row = fetch_one(
+        """
+        SELECT COUNT(DISTINCT index_symbol) AS index_count,
+               COUNT(*) AS row_count,
+               MAX(trade_date) AS latest_trade_date
+        FROM market_index_ohlcv
+        WHERE timeframe = '1d'
+          AND trade_date >= %(expected)s
+        """,
+        {"expected": expected},
+    )
+    index_count = int(row.get("index_count") or 0)
+    row_count = int(row.get("row_count") or 0)
+    latest = row.get("latest_trade_date")
+    pending = now.time() < DAILY_DUE_TIME and latest == previous_business_day(now.date())
+    ok = index_count >= MIN_INDEX_COUNT
+    status, severity = status_result(ok, pending=pending)
+    return QualityResult(
+        table_name="market_index_ohlcv",
+        check_name="daily_index_data_current",
+        trade_date=latest,
+        status=status,
+        severity=severity,
+        rows_checked=row_count,
+        failed_count=0 if ok or pending else 1,
+        summary=f"{index_count} daily index symbols available for {expected} or later.",
+        details={"expected_trade_date": expected, "min_index_count": MIN_INDEX_COUNT},
+    )
+
+
+def check_intraday_freshness(now: datetime) -> QualityResult:
+    today = now.date()
+    row = fetch_one(
+        """
+        SELECT COUNT(*) AS row_count,
+               COUNT(DISTINCT symbol) AS symbol_count,
+               MAX(dt) AS latest_dt
+        FROM intraday_ohlcv
+        WHERE tf = '5m'
+          AND DATE(dt) = %(today)s
+        """,
+        {"today": today},
+    )
+    row_count = int(row.get("row_count") or 0)
+    symbol_count = int(row.get("symbol_count") or 0)
+    latest_dt = row.get("latest_dt")
+
+    if is_weekend(today):
+        return QualityResult(
+            table_name="intraday_ohlcv",
+            check_name="intraday_freshness",
+            trade_date=today,
+            status="pass",
+            severity="info",
+            rows_checked=row_count,
+            failed_count=0,
+            summary="Weekend; intraday data is not expected.",
+            details={"latest_dt": latest_dt, "symbol_count": symbol_count},
+        )
+
+    current_time = now.time()
+    if current_time < REAL_BAR_START_TIME:
+        return QualityResult(
+            table_name="intraday_ohlcv",
+            check_name="intraday_freshness",
+            trade_date=today,
+            status="pending",
+            severity="info",
+            rows_checked=row_count,
+            failed_count=0,
+            summary="Market real bars are not expected before 09:20 IST.",
+            details={"latest_dt": latest_dt, "symbol_count": symbol_count},
+        )
+
+    if not latest_dt:
+        pending = current_time < INTRADAY_FIRST_BAR_GRACE
+        return QualityResult(
+            table_name="intraday_ohlcv",
+            check_name="intraday_freshness",
+            trade_date=today,
+            status="pending" if pending else "warn",
+            severity="info" if pending else "warning",
+            rows_checked=row_count,
+            failed_count=0 if pending else 1,
+            summary="No intraday bars stored yet for today.",
+            details={"first_bar_grace": str(INTRADAY_FIRST_BAR_GRACE), "symbol_count": symbol_count},
+        )
+
+    latest_ist = latest_dt.replace(tzinfo=IST)
+    age_minutes = (now - latest_ist).total_seconds() / 60
+    during_market = MARKET_OPEN_TIME <= current_time <= time(15, 45)
+    ok = symbol_count >= MIN_INTRADAY_SYMBOLS_AFTER_OPEN and (
+        not during_market or age_minutes <= INTRADAY_FRESHNESS_MINUTES
+    )
+    status = "pass" if ok else "warn"
+    severity = "info" if ok else "warning"
+    return QualityResult(
+        table_name="intraday_ohlcv",
+        check_name="intraday_freshness",
+        trade_date=today,
+        status=status,
+        severity=severity,
+        rows_checked=row_count,
+        failed_count=0 if ok else 1,
+        summary=f"Latest 5m bar is {latest_dt}; {symbol_count} symbols have bars today.",
+        details={
+            "age_minutes": round(age_minutes, 1),
+            "freshness_limit_minutes": INTRADAY_FRESHNESS_MINUTES,
+            "min_symbols": MIN_INTRADAY_SYMBOLS_AFTER_OPEN,
+        },
+    )
+
+
+def check_scheduler_recent(now: datetime) -> QualityResult:
+    since = datetime.utcnow() - timedelta(minutes=20)
+    row = fetch_one(
+        """
+        SELECT COUNT(*) AS success_count,
+               MAX(started_at) AS latest_started_at
+        FROM data_load_runs
+        WHERE pipeline_name LIKE 'scheduler_%'
+          AND status = 'success'
+          AND started_at >= %(since)s
+        """,
+        {"since": since},
+    )
+    success_count = int(row.get("success_count") or 0)
+    ok = success_count > 0
+    return QualityResult(
+        table_name="data_load_runs",
+        check_name="scheduler_recent_success",
+        status="pass" if ok else "warn",
+        severity="info" if ok else "warning",
+        rows_checked=success_count,
+        failed_count=0 if ok else 1,
+        summary=f"Scheduler success rows in last 20 minutes: {success_count}.",
+        details={"since": since, "latest_started_at": row.get("latest_started_at")},
+    )
+
+
+def selected_checks(scope: str) -> Iterable:
+    if scope == "daily":
+        return [check_calendar_window, check_daily_bhavcopy, check_delivery_fields, check_market_index_daily]
+    if scope == "intraday":
+        return [check_intraday_freshness, check_scheduler_recent]
+    return [
+        check_calendar_window,
+        check_daily_bhavcopy,
+        check_delivery_fields,
+        check_market_index_daily,
+        check_intraday_freshness,
+        check_scheduler_recent,
+    ]
+
+
+def run_checks(scope: str, check_dt: datetime) -> List[QualityResult]:
+    results = []
+    for check in selected_checks(scope):
+        try:
+            results.append(check(check_dt))
+        except Exception as exc:
+            results.append(
+                QualityResult(
+                    table_name="quality_runner",
+                    check_name=check.__name__,
+                    status="fail",
+                    severity="critical",
+                    summary=f"Check failed to execute: {exc}",
+                    failed_count=1,
+                )
+            )
+    return results
+
+
+def main() -> int:
+    args = parse_args()
+    check_dt = now_ist()
+    results = run_checks(args.scope, check_dt)
+    records = [result.to_record(check_dt) for result in results]
+
+    for result in results:
+        log.info("%s %-8s %s", result.check_name, result.status.upper(), result.summary)
+
+    if args.dry_run:
+        log.info("DRY RUN: prepared %d quality check records.", len(records))
+        return 0
+
+    with track_data_load(
+        pipeline_name="run_quality_checks",
+        layer_name="base",
+        source_name="internal",
+        metadata={"scope": args.scope},
+    ) as run:
+        written = execute_many(INSERT_SQL, records)
+        run.set_counts(rows_fetched=len(records), rows_inserted=written)
+        log.info("Inserted %d data_quality_checks rows.", written)
+
+    critical_failures = [r for r in results if r.status == "fail" and r.severity == "critical"]
+    return 1 if critical_failures else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
