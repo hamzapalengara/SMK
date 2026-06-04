@@ -36,7 +36,10 @@ MIN_DAILY_ROWS = 2500
 MIN_EQ_ROWS = 1200
 MAX_DELIVERY_NULL_RATE = 0.10
 MIN_INDEX_COUNT = 6
-MIN_INTRADAY_SYMBOLS_AFTER_OPEN = 25
+MIN_INTRADAY_COMPLETE_SYMBOLS = 450
+NEWS_REFRESH_MAX_AGE_MINUTES = 75
+MIN_MARKET_NEWS_24H = 5
+MIN_MARKET_NEWS_SOURCES_24H = 2
 
 
 INSERT_SQL = """
@@ -85,7 +88,7 @@ def json_default(value: Any) -> str:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run base-layer data quality checks.")
-    parser.add_argument("--scope", choices=["all", "daily", "intraday"], default="all")
+    parser.add_argument("--scope", choices=["all", "daily", "intraday", "news"], default="all")
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args()
 
@@ -267,6 +270,23 @@ def check_intraday_freshness(now: datetime) -> QualityResult:
     row_count = int(row.get("row_count") or 0)
     symbol_count = int(row.get("symbol_count") or 0)
     latest_dt = row.get("latest_dt")
+    bar_rows = fetch_all(
+        """
+        SELECT dt, COUNT(DISTINCT symbol) AS symbol_count
+        FROM intraday_ohlcv
+        WHERE tf = '5m'
+          AND DATE(dt) = %(today)s
+        GROUP BY dt
+        ORDER BY dt DESC
+        LIMIT 20
+        """,
+        {"today": today},
+    )
+    latest_any = bar_rows[0] if bar_rows else None
+    latest_complete = next(
+        (bar for bar in bar_rows if int(bar["symbol_count"] or 0) >= MIN_INTRADAY_COMPLETE_SYMBOLS),
+        None,
+    )
 
     if is_weekend(today):
         return QualityResult(
@@ -309,14 +329,38 @@ def check_intraday_freshness(now: datetime) -> QualityResult:
             details={"first_bar_grace": str(INTRADAY_FIRST_BAR_GRACE), "symbol_count": symbol_count},
         )
 
-    latest_ist = latest_dt.replace(tzinfo=IST)
+    if not latest_complete:
+        pending = current_time < INTRADAY_FIRST_BAR_GRACE
+        return QualityResult(
+            table_name="intraday_ohlcv",
+            check_name="intraday_freshness",
+            trade_date=today,
+            status="pending" if pending else "warn",
+            severity="info" if pending else "warning",
+            rows_checked=row_count,
+            failed_count=0 if pending else 1,
+            summary="No sufficiently complete intraday 5m bar is available yet.",
+            details={
+                "latest_any_dt": latest_any["dt"] if latest_any else None,
+                "latest_any_symbol_count": int(latest_any["symbol_count"] or 0) if latest_any else 0,
+                "min_complete_symbols": MIN_INTRADAY_COMPLETE_SYMBOLS,
+            },
+        )
+
+    latest_complete_dt = latest_complete["dt"]
+    latest_ist = latest_complete_dt.replace(tzinfo=IST)
     age_minutes = (now - latest_ist).total_seconds() / 60
     during_market = MARKET_OPEN_TIME <= current_time <= time(15, 45)
-    ok = symbol_count >= MIN_INTRADAY_SYMBOLS_AFTER_OPEN and (
+    ok = symbol_count >= MIN_INTRADAY_COMPLETE_SYMBOLS and (
         not during_market or age_minutes <= INTRADAY_FRESHNESS_MINUTES
     )
     status = "pass" if ok else "warn"
     severity = "info" if ok else "warning"
+    latest_any_dt = latest_any["dt"] if latest_any else latest_dt
+    latest_any_symbols = int(latest_any["symbol_count"] or 0) if latest_any else symbol_count
+    partial_note = ""
+    if latest_any_dt and latest_any_dt != latest_complete_dt:
+        partial_note = f" Latest partial bar is {latest_any_dt} with {latest_any_symbols} symbols."
     return QualityResult(
         table_name="intraday_ohlcv",
         check_name="intraday_freshness",
@@ -325,11 +369,118 @@ def check_intraday_freshness(now: datetime) -> QualityResult:
         severity=severity,
         rows_checked=row_count,
         failed_count=0 if ok else 1,
-        summary=f"Latest 5m bar is {latest_dt}; {symbol_count} symbols have bars today.",
+        summary=(
+            f"Latest complete 5m bar is {latest_complete_dt}; "
+            f"{symbol_count} symbols have bars today.{partial_note}"
+        ),
         details={
             "age_minutes": round(age_minutes, 1),
             "freshness_limit_minutes": INTRADAY_FRESHNESS_MINUTES,
-            "min_symbols": MIN_INTRADAY_SYMBOLS_AFTER_OPEN,
+            "min_complete_symbols": MIN_INTRADAY_COMPLETE_SYMBOLS,
+            "latest_any_dt": latest_any_dt,
+            "latest_any_symbol_count": latest_any_symbols,
+            "latest_complete_symbol_count": int(latest_complete["symbol_count"] or 0),
+        },
+    )
+
+
+def check_news_refresh_recent(now: datetime) -> QualityResult:
+    since = datetime.utcnow() - timedelta(minutes=NEWS_REFRESH_MAX_AGE_MINUTES)
+    row = fetch_one(
+        """
+        SELECT COUNT(*) AS success_count,
+               MAX(started_at) AS latest_started_at
+        FROM data_load_runs
+        WHERE pipeline_name = 'scheduler_news_refresh'
+          AND status = 'success'
+          AND started_at >= %(since)s
+        """,
+        {"since": since},
+    )
+    success_count = int(row.get("success_count") or 0)
+    ok = success_count > 0
+    return QualityResult(
+        table_name="data_load_runs",
+        check_name="news_refresh_recent_success",
+        status="pass" if ok else "warn",
+        severity="info" if ok else "warning",
+        rows_checked=success_count,
+        failed_count=0 if ok else 1,
+        summary=f"Successful news refresh runs in last {NEWS_REFRESH_MAX_AGE_MINUTES} minutes: {success_count}.",
+        details={"since": since, "latest_started_at": row.get("latest_started_at")},
+    )
+
+
+def check_market_news_coverage(now: datetime) -> QualityResult:
+    row = fetch_one(
+        """
+        SELECT COUNT(*) AS row_count,
+               COUNT(DISTINCT source) AS source_count,
+               MAX(published_at) AS latest_published_at,
+               MAX(created_at) AS latest_created_at
+        FROM stock_news
+        WHERE symbol IS NULL
+          AND published_at >= UTC_TIMESTAMP() - INTERVAL 24 HOUR
+        """
+    )
+    row_count = int(row.get("row_count") or 0)
+    source_count = int(row.get("source_count") or 0)
+    ok = row_count >= MIN_MARKET_NEWS_24H and source_count >= MIN_MARKET_NEWS_SOURCES_24H
+    return QualityResult(
+        table_name="stock_news",
+        check_name="market_news_coverage_24h",
+        status="pass" if ok else "warn",
+        severity="info" if ok else "warning",
+        rows_checked=row_count,
+        failed_count=0 if ok else 1,
+        summary=f"Market news rows in last 24h: {row_count} across {source_count} sources.",
+        details={
+            "min_market_news_24h": MIN_MARKET_NEWS_24H,
+            "min_market_news_sources_24h": MIN_MARKET_NEWS_SOURCES_24H,
+            "latest_published_at": row.get("latest_published_at"),
+            "latest_created_at": row.get("latest_created_at"),
+        },
+    )
+
+
+def check_stock_news_coverage(now: datetime) -> QualityResult:
+    active_row = fetch_one(
+        """
+        SELECT COUNT(*) AS active_count
+        FROM stock_signals
+        WHERE trade_date = (SELECT MAX(trade_date) FROM stock_signals)
+          AND signal_active = 1
+        """
+    )
+    news_row = fetch_one(
+        """
+        SELECT COUNT(*) AS stock_news_rows,
+               COUNT(DISTINCT symbol) AS symbol_count,
+               MAX(published_at) AS latest_published_at
+        FROM stock_news
+        WHERE symbol IS NOT NULL
+          AND published_at >= UTC_TIMESTAMP() - INTERVAL 72 HOUR
+        """
+    )
+    active_count = int(active_row.get("active_count") or 0)
+    stock_news_rows = int(news_row.get("stock_news_rows") or 0)
+    symbol_count = int(news_row.get("symbol_count") or 0)
+    ok = active_count == 0 or symbol_count > 0
+    return QualityResult(
+        table_name="stock_news",
+        check_name="stock_news_coverage_72h",
+        status="pass" if ok else "warn",
+        severity="info" if ok else "warning",
+        rows_checked=stock_news_rows,
+        failed_count=0 if ok else max(active_count, 1),
+        summary=(
+            f"Stock-level news rows in last 72h: {stock_news_rows} "
+            f"for {symbol_count}/{active_count} signal-active symbols."
+        ),
+        details={
+            "active_symbol_count": active_count,
+            "stock_news_symbol_count": symbol_count,
+            "latest_published_at": news_row.get("latest_published_at"),
         },
     )
 
@@ -366,6 +517,8 @@ def selected_checks(scope: str) -> Iterable:
         return [check_calendar_window, check_daily_bhavcopy, check_delivery_fields, check_market_index_daily]
     if scope == "intraday":
         return [check_intraday_freshness, check_scheduler_recent]
+    if scope == "news":
+        return [check_news_refresh_recent, check_market_news_coverage, check_stock_news_coverage]
     return [
         check_calendar_window,
         check_daily_bhavcopy,
@@ -373,6 +526,9 @@ def selected_checks(scope: str) -> Iterable:
         check_market_index_daily,
         check_intraday_freshness,
         check_scheduler_recent,
+        check_news_refresh_recent,
+        check_market_news_coverage,
+        check_stock_news_coverage,
     ]
 
 

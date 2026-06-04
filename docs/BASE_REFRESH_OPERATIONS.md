@@ -189,6 +189,7 @@ This keeps Hostinger cron management to one NSE entry; adding/changing jobs beco
 | Mon-Fri | 19:05 | 13:35 | `daily_quality_checks` | Persist daily base completeness checks. |
 | Mon-Fri | 19:30 | 14:00 | `daily_legacy_swing_signals` | Current daily signal script until the new strategy layer replaces it. |
 | Every 30 min | All day | All day | `news_refresh` | Market/media news. |
+| Every 30 min | 5 min after news | 5 min after news | `news_quality_checks` | Check news refresh recency and stock-level coverage. |
 | Monthly, day 1 | 06:00 | 00:30 | `index_membership_refresh` | Refresh index/sector universe. |
 | Weekly Sunday | 08:30 | 03:00 | `free_float_refresh` | Refresh free float from available source. |
 | Mon-Fri, later | 19:05 | 13:35 | `daily_strategy_runner` | Later: run daily feature/strategy pipeline. |

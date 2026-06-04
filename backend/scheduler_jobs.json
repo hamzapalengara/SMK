@@ -74,6 +74,14 @@
       "timeout_minutes": 25
     },
     {
+      "id": "news_quality_checks",
+      "enabled": true,
+      "description": "Check news refresh recency plus market/stock news coverage.",
+      "cron": "5,35 * * * *",
+      "command": ["{python}", "{script_root}/run_quality_checks.py", "--scope", "news"],
+      "timeout_minutes": 10
+    },
+    {
       "id": "index_membership_refresh",
       "enabled": true,
       "description": "Refresh NSE index constituent map monthly.",
