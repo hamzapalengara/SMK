@@ -22,6 +22,10 @@ class DatabaseConfig:
 def load_environment() -> None:
     """Load backend/.env if present, while still allowing real env vars."""
     load_dotenv(BACKEND_ROOT / ".env")
+    for parent in BACKEND_ROOT.parents:
+        env_path = parent / ".env"
+        if env_path.exists():
+            load_dotenv(env_path)
 
 
 def get_database_config() -> DatabaseConfig:

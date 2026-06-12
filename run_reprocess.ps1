@@ -1,0 +1,2 @@
+$sshCommand = "cd nse_pipeline && source .env && mysql -u `$DB_USER -p`$DB_PASSWORD `$DB_NAME -e `"DELETE FROM event_intelligence WHERE symbol IN ('UBL', 'RITES'); DELETE FROM event_signal_features WHERE symbol IN ('UBL', 'RITES');`" && ~/.local/bin/python3 backend/base/events/event_ai_enricher.py --limit 20 && ~/.local/bin/python3 backend/derived/events/event_signal_features.py"
+ssh -p 65002 u159571437@srv1127.hstgr.io $sshCommand

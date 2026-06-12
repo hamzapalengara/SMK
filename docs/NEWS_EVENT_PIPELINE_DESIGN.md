@@ -253,7 +253,16 @@ The scheduler polls official announcements every 5 minutes from 08:00-20:00 IST 
 Stock-specific media news is implemented through `backend/base/events/stock_news_fetcher.py`.
 It queries Google News RSS by company aliases, stores raw articles in `market_news_raw`, and links them to symbols in `event_symbol_links`.
 
-Next implementation step: add attachment text extraction and feature joins against price/volume/delivery.
+Derived event confirmation is implemented through `backend/derived/events/event_signal_features.py`.
+It writes `event_signal_features`, combining event intelligence with source trust, freshness,
+intraday reaction, volume expansion, relative strength where available, and valid delivery confirmation.
+
+Event strategy candidate generation is implemented through `backend/derived/events/event_strategy_candidates.py`.
+It writes selective event-driven rows into `signal_candidates` for N500 symbols, replacing stale recent
+event candidates each run so the app sees the current event setup list.
+
+Current next implementation step: add attachment text extraction/PDF parsing, then build the first
+frontend event view using `?type=event_radar` and `?type=event_signals`.
 
 Minimum first version:
 
@@ -270,4 +279,6 @@ After that:
 
 - Add attachment download and PDF/text extraction.
 - Add AI enrichment into `event_intelligence`. Implemented.
+- Add event confirmation features into `event_signal_features`. Implemented.
+- Add event strategy candidates into `signal_candidates`. Implemented.
 - Split current `stock_news` into display/derived output rather than raw source of truth.

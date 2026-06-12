@@ -32,8 +32,8 @@ from core.run_tracking import track_data_load
 
 log = get_logger(__name__)
 
-DEFAULT_MODEL = "gemini-2.5-flash-lite"
-MODEL_VERSION = "event_enrichment_v1"
+DEFAULT_MODEL = "gemini-2.5-flash"
+MODEL_VERSION = "event_enrichment_v5"
 
 INSERT_SQL = """
 INSERT INTO event_intelligence (
@@ -72,6 +72,7 @@ SELECT
     c.body,
     c.url,
     c.attachment_url,
+    c.extracted_text,
     c.announcement_dt AS event_dt,
     NULL AS publisher,
     'exchange_symbol' AS match_method,
@@ -102,6 +103,7 @@ SELECT
     n.body,
     n.url,
     NULL AS attachment_url,
+    NULL AS extracted_text,
     n.published_at AS event_dt,
     n.publisher,
     l.match_method,
@@ -137,11 +139,17 @@ NEGATIVE_WORDS = (
     "cuts",
     "loss",
     "lower",
-    "sebi",
+    "show cause",
+    "violation",
+    "investigation",
+    "non-approval",
 )
 
 POSITIVE_WORDS = (
-    "order",
+    "purchase order",
+    "work order",
+    "order win",
+    "order received",
     "contract",
     "acquisition",
     "surges",
@@ -156,12 +164,66 @@ POSITIVE_WORDS = (
     "approval",
 )
 
+ROUTINE_WORDS = (
+    "trading window closure",
+    "closure of trading window",
+    "newspaper advertisement",
+    "newspaper publication",
+    "compliance certificate",
+    "certificate under regulation",
+    "secretarial compliance",
+    "scrutinizer",
+    "voting results",
+    "postal ballot",
+    "loss of share certificate",
+    "duplicate share certificate",
+    "machine readable financial results",
+    "exchange had sought clarification",
+    "sought clarification",
+    "board meeting intimation",
+    "meeting of board of directors",
+    "communication to shareholders",
+    "tax exemption",
+    "lower tax deduction",
+    "tax deduction at source",
+    "tds",
+    "non-executive director",
+    "independent director",
+    "regulation 47",
+    "regulation 74",
+)
+
 EVENT_KEYWORDS = (
-    ("regulatory_action", ("sebi", "rbi", "penalty", "non-compliance", "fine", "probe")),
+    ("routine_compliance", ROUTINE_WORDS),
+    ("investor_meet", ("earnings call transcript", "conference call", "investor presentation", "audio recording")),
+    ("litigation", ("court", "tribunal", "appeal", "judgement", "judgment", "hon'ble", "honble")),
+    ("regulatory_action", (
+        "penalty",
+        "non-compliance",
+        "fine",
+        "probe",
+        "show cause",
+        "sebi order",
+        "rbi action",
+        "adjudication",
+        "inspection",
+        "investigation",
+        "violation",
+    )),
     ("corporate_action", ("dividend", "bonus", "split", "record date", "ex-dividend")),
-    ("order_win", ("order", "contract", "letter of award", "loa")),
+    ("order_win", (
+        "purchase order",
+        "work order",
+        "order win",
+        "order received",
+        "letter of award",
+        "letter of intent",
+        "loa",
+        "contract",
+    )),
     ("acquisition", ("acquisition", "acquire", "joint venture", "stake")),
     ("management_change", ("resignation", "appointed", "appointment", "ceo", "cfo", "director")),
+    ("shareholding_disclosure", ("regulation 10(5)", "regulation 29", "sast", "substantial acquisition")),
     ("analyst_rating", ("buy", "sell", "hold", "target price", "upside", "downgrade", "upgrade", "eps cuts")),
     ("results", ("results", "quarterly", "profit", "revenue", "earnings")),
     ("technical_market_activity", ("surges", "falls", "momentum", "puts", "trading", "volume")),
@@ -180,6 +242,7 @@ class EventItem:
     body: Optional[str]
     url: Optional[str]
     attachment_url: Optional[str]
+    extracted_text: Optional[str]
     event_dt: Optional[datetime]
     publisher: Optional[str]
     match_method: str
@@ -246,6 +309,7 @@ def event_from_row(row: Dict[str, Any]) -> EventItem:
         body=clean_text(row.get("body"), max_length=4000),
         url=clean_text(row.get("url"), max_length=2000),
         attachment_url=clean_text(row.get("attachment_url"), max_length=2000),
+        extracted_text=clean_text(row.get("extracted_text"), max_length=25000),
         event_dt=row.get("event_dt"),
         publisher=clean_text(row.get("publisher"), max_length=160),
         match_method=clean_text(row.get("match_method"), max_length=80) or "unknown",
@@ -299,6 +363,8 @@ def classify_by_rules(item: EventItem) -> Dict[str, Any]:
 
     negative = any(word in text for word in NEGATIVE_WORDS)
     positive = any(word in text for word in POSITIVE_WORDS)
+    if event_type in {"routine_compliance", "investor_meet", "shareholding_disclosure"} and not negative:
+        positive = False
     sentiment = "neutral"
     if negative and not positive:
         sentiment = "negative"
@@ -309,13 +375,25 @@ def classify_by_rules(item: EventItem) -> Dict[str, Any]:
 
     base_materiality = 0.25
     if item.event_source_table == "corporate_announcements_raw":
-        base_materiality = 0.55
+        base_materiality = 0.45
     elif item.is_primary:
         base_materiality = 0.45
-    if event_type in {"order_win", "acquisition", "results", "regulatory_action", "management_change"}:
+    if event_type in {"order_win", "acquisition", "results", "regulatory_action"}:
         base_materiality += 0.2
+    if event_type in {"litigation", "management_change"}:
+        base_materiality += 0.1
     if event_type in {"analyst_rating", "technical_market_activity", "market_context"}:
         base_materiality -= 0.1
+    if event_type in {"routine_compliance", "investor_meet", "shareholding_disclosure"}:
+        base_materiality -= 0.25
+    if "internal auditor" in text or "secretarial auditor" in text:
+        base_materiality = min(base_materiality, 0.25)
+    if "non-executive director" in text or "independent director" in text:
+        base_materiality = min(base_materiality, 0.25)
+    if "earnings call transcript" in text or "audio recording" in text:
+        base_materiality = min(base_materiality, 0.25)
+    if any(word in text for word in ROUTINE_WORDS):
+        base_materiality = min(base_materiality, 0.15)
     if not item.is_primary and item.event_source_table == "market_news_raw":
         base_materiality -= 0.15
 
@@ -341,6 +419,7 @@ def classify_by_rules(item: EventItem) -> Dict[str, Any]:
 
 
 def build_prompt(item: EventItem) -> str:
+    extracted_text_section = f"\n\nextracted_text: {item.extracted_text}\n" if item.extracted_text else ""
     return f"""You are an Indian equity event analyst. Classify this market event for signal generation.
 
 Return valid JSON only. No markdown.
@@ -353,14 +432,16 @@ Fields:
 - time_horizon: intraday, 1-3d, swing, long_term, context_only
 - risk_flags: array of short strings
 - affected_drivers: array of short strings such as earnings, valuation, liquidity, regulation, sentiment, orderbook, management, corporate_action, market_positioning
-- summary_short: one sentence under 28 words
-- summary_detailed: two concise sentences max
+- summary_short: Write an ultra-short, punchy, professional headline (MAXIMUM 5 to 7 words). Do NOT just copy the raw text. Make it catchy and easy to read quickly.
+- summary_detailed: Write a highly insightful 3 to 4 sentence paragraph. Explain the core impact, the business context, and the likely short-term effect on the stock price. If it is routine compliance, explicitly state that it is a routine regulatory filing. Never leave sentences cut off. Provide depth.
 
 Important rules:
 - Official exchange filings usually matter more than aggregator articles.
 - Brokerage/list articles are context unless the symbol is the primary subject.
 - Technical momentum or option activity headlines are lower materiality unless paired with official news.
 - If the article is not truly about the symbol, set event_type to irrelevant and materiality_score <= 0.15.
+- If 'extracted_text' is provided below, it is the full, parsed text of the official exchange filing. You MUST base your materiality, event_type, and summaries strictly on this text.
+- If the provided raw headline is cut-off or incomplete, DO NOT output a cut-off summary. Infer the context and write a complete, grammatically correct sentence.
 
 Event:
 source_table: {item.event_source_table}
@@ -374,7 +455,7 @@ link_confidence: {item.link_confidence or ""}
 is_primary_link: {item.is_primary}
 datetime: {item.event_dt or ""}
 headline: {item.headline}
-body: {(item.body or "")[:1800]}
+body: {(item.body or "")[:1800]}{extracted_text_section}
 """
 
 

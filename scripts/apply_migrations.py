@@ -94,6 +94,7 @@ def main() -> int:
             "market_news_raw",
             "event_symbol_links",
             "event_intelligence",
+            "event_signal_features",
         ]
         cursor.execute(
             "SHOW TABLES WHERE "

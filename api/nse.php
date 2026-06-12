@@ -703,6 +703,198 @@ if ($type === 'news') {
     exit;
 }
 
+// Event radar intercept: derived event confirmation features.
+if ($type === 'event_radar') {
+    header('Content-Type: application/json; charset=utf-8');
+    $tableCheck = $pdo->query("SHOW TABLES LIKE 'event_signal_features'")->fetch();
+    if (!$tableCheck) {
+        echo json_encode(['meta' => ['type' => 'event_radar', 'rows' => 0, 'generated' => date('Y-m-d H:i:s')], 'data' => []]);
+        exit;
+    }
+
+    $sym = isset($_GET['symbol']) ? preg_replace('/[^A-Z0-9&]/', '', strtoupper($_GET['symbol'])) : null;
+    $status = isset($_GET['status']) ? preg_replace('/[^a-z_]/', '', strtolower($_GET['status'])) : null;
+    $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 100;
+    if ($limit < 1) { $limit = 100; }
+    if ($limit > 250) { $limit = 250; }
+
+    $validStatuses = ['confirmed', 'watch', 'risk_alert', 'awaiting_confirmation', 'event_failure', 'context', 'ignore'];
+    $where = ['e.feature_dt >= DATE_SUB(NOW(), INTERVAL 7 DAY)'];
+    $params = [':limit' => $limit];
+    if ($sym) {
+        $where[] = 'e.symbol = :symbol';
+        $params[':symbol'] = $sym;
+    }
+    if ($status && in_array($status, $validStatuses)) {
+        $where[] = 'e.confirmation_status = :status';
+        $params[':status'] = $status;
+    }
+    $whereSQL = implode(' AND ', $where);
+
+    $stmt = $pdo->prepare("
+        SELECT
+            e.symbol,
+            e.feature_dt,
+            e.event_dt,
+            e.event_type,
+            e.sentiment,
+            e.direction,
+            e.confirmation_status,
+            e.event_signal_score,
+            e.materiality_score,
+            e.source_trust_score,
+            e.freshness_score,
+            e.intraday_confirmation_score,
+            e.delivery_confirmation_score,
+            e.price_reaction_30m,
+            e.volume_ratio_30m,
+            e.relative_strength_30m,
+            e.source_name,
+            e.source_tier,
+            COALESCE(ei.summary_short, e.headline) AS headline,
+            ei.summary_detailed,
+            e.source_url,
+            ROUND(
+                CASE 
+                    WHEN b.trade_date = CURDATE() THEN b.close_price
+                    WHEN ltp.ltp IS NOT NULL THEN ltp.ltp
+                    ELSE NULL
+                END
+            , 2) AS latest_price,
+            ROUND(
+                CASE 
+                    WHEN b.trade_date = CURDATE() THEN b.close_price - b.prev_close
+                    WHEN ltp.ltp IS NOT NULL THEN ltp.ltp - b.close_price
+                    ELSE NULL
+                END
+            , 2) AS abs_change,
+            ROUND(
+                CASE 
+                    WHEN b.trade_date = CURDATE() THEN ((b.close_price - b.prev_close) / b.prev_close) * 100
+                    WHEN ltp.ltp IS NOT NULL THEN ((ltp.ltp - b.close_price) / b.close_price) * 100
+                    ELSE NULL
+                END
+            , 2) AS daily_pct_change
+        FROM event_signal_features e
+        INNER JOIN nse_index_map idx ON e.symbol = idx.symbol
+        LEFT JOIN event_intelligence ei ON e.event_id = ei.event_id AND e.event_source_table = ei.event_source_table
+        LEFT JOIN nse_bhav_data b ON e.symbol = b.symbol 
+            AND b.series = 'EQ' 
+            AND b.trade_date = (SELECT MAX(trade_date) FROM nse_bhav_data WHERE series = 'EQ')
+        LEFT JOIN (
+            SELECT o.symbol, o.close AS ltp
+            FROM intraday_ohlcv o
+            INNER JOIN (
+                SELECT symbol, MAX(dt) AS max_dt
+                FROM intraday_ohlcv
+                WHERE DATE(dt) = CURDATE() AND tf = '5m'
+                GROUP BY symbol
+            ) latest ON o.symbol = latest.symbol AND o.dt = latest.max_dt AND o.tf = '5m'
+        ) ltp ON e.symbol = ltp.symbol
+        WHERE {$whereSQL}
+        ORDER BY e.event_dt DESC, e.event_signal_score DESC, e.symbol ASC
+        LIMIT :limit
+    ");
+    foreach ($params as $key => $value) {
+        $typeHint = $key === ':limit' ? PDO::PARAM_INT : PDO::PARAM_STR;
+        $stmt->bindValue($key, $value, $typeHint);
+    }
+    
+    try {
+        $stmt->execute();
+        $rows = $stmt->fetchAll();
+        echo json_encode([
+            'meta' => ['type' => 'event_radar', 'rows' => count($rows), 'generated' => date('Y-m-d H:i:s')],
+            'data' => $rows,
+        ]);
+    } catch (PDOException $ex) {
+        http_response_code(500);
+        echo json_encode(['error' => $ex->getMessage()]);
+    }
+    exit;
+}
+
+// Event signal candidates intercept: normalized strategy candidates generated from event features.
+if ($type === 'event_signals') {
+    header('Content-Type: application/json; charset=utf-8');
+    $tableCheck = $pdo->query("SHOW TABLES LIKE 'signal_candidates'")->fetch();
+    if (!$tableCheck) {
+        echo json_encode(['meta' => ['type' => 'event_signals', 'rows' => 0, 'generated' => date('Y-m-d H:i:s')], 'data' => []]);
+        exit;
+    }
+
+    $sym = isset($_GET['symbol']) ? preg_replace('/[^A-Z0-9&]/', '', strtoupper($_GET['symbol'])) : null;
+    $status = isset($_GET['status']) ? preg_replace('/[^a-z_]/', '', strtolower($_GET['status'])) : null;
+    $strategy = isset($_GET['strategy']) ? preg_replace('/[^a-z_]/', '', strtolower($_GET['strategy'])) : null;
+    $limit = isset($_GET['limit']) ? (int)$_GET['limit'] : 100;
+    if ($limit < 1) { $limit = 100; }
+    if ($limit > 250) { $limit = 250; }
+
+    $where = [
+        "strategy_group = 'events'",
+        "signal_dt >= DATE_SUB(NOW(), INTERVAL 7 DAY)"
+    ];
+    $params = [':limit' => $limit];
+    if ($sym) {
+        $where[] = 'symbol = :symbol';
+        $params[':symbol'] = $sym;
+    }
+    if ($status) {
+        $where[] = 'signal_status = :status';
+        $params[':status'] = $status;
+    }
+    if ($strategy) {
+        $where[] = 'strategy_name = :strategy';
+        $params[':strategy'] = $strategy;
+    }
+    $whereSQL = implode(' AND ', $where);
+
+    $stmt = $pdo->prepare("
+        SELECT
+            symbol,
+            strategy_name,
+            timeframe,
+            signal_dt,
+            direction,
+            signal_status,
+            confidence_score,
+            context_adjusted_score,
+            institutional_score,
+            technical_score,
+            relative_score,
+            event_score,
+            risk_penalty,
+            uncertainty_score,
+            summary,
+            why_now,
+            failure_condition,
+            evidence_json
+        FROM signal_candidates
+        WHERE {$whereSQL}
+        ORDER BY signal_dt DESC, context_adjusted_score DESC, confidence_score DESC
+        LIMIT :limit
+    ");
+    foreach ($params as $key => $value) {
+        $typeHint = $key === ':limit' ? PDO::PARAM_INT : PDO::PARAM_STR;
+        $stmt->bindValue($key, $value, $typeHint);
+    }
+    $stmt->execute();
+    $rows = $stmt->fetchAll();
+    foreach ($rows as &$row) {
+        if (isset($row['evidence_json'])) {
+            $decoded = json_decode($row['evidence_json'], true);
+            $row['evidence'] = $decoded ?: null;
+            unset($row['evidence_json']);
+        }
+    }
+    unset($row);
+    echo json_encode([
+        'meta' => ['type' => 'event_signals', 'rows' => count($rows), 'generated' => date('Y-m-d H:i:s')],
+        'data' => $rows,
+    ]);
+    exit;
+}
+
 // ── Validate type ─────────────────────────────────────────────────────────────
 if (!array_key_exists($type, $queries)) {
     http_response_code(400);

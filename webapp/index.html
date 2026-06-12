@@ -4,47 +4,196 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>SMK Screener | Smart Money Tracker</title>
+    <title>SMK Screener | Event Radar</title>
     <meta name="description"
-        content="Track institutional accumulation and smart money flow in NSE 500 stocks. Identify breakout candidates using delivery volume analysis.">
+        content="Track stock-specific market events, news catalysts, and event-driven signal candidates for NSE stocks.">
 
-    <!-- Bootstrap 5 -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
 
-    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700;800&display=swap"
         rel="stylesheet">
 
-    <!-- Remix Icons -->
     <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
 
-    <!-- Custom Styles -->
     <link rel="stylesheet" href="css/styles.css?v=6.6">
-    <!-- dashboard partial version kept in sync with loadComponent call in app.js -->
+    <link rel="stylesheet" href="css/events.css?v=1.0">
 </head>
 
-<body>
-    <!-- App Shell -->
+<body class="event-page">
     <div id="app-shell">
-        <!-- Top Navbar (Mobile) + Sidebar (Desktop) injected here -->
-        <div id="layout-sidebar"></div>
+        <div id="layout-sidebar">
+            <aside class="smk-sidebar d-none d-lg-flex flex-column">
+                <div class="d-flex align-items-center gap-2 mb-4">
+                    <div class="brand-icon"><i class="ri-pulse-line"></i></div>
+                    <div class="brand-name">SMK<span class="brand-accent">Screener</span></div>
+                </div>
 
-        <!-- Page Content -->
+                <nav class="nav flex-column gap-1 flex-grow-1">
+                    <a href="signals.html" class="nav-link smk-nav-link">
+                        <i class="ri-dashboard-3-line"></i> <span>Main Dashboard</span>
+                    </a>
+                    <a href="index.html" class="nav-link smk-nav-link active" aria-current="page">
+                        <i class="ri-broadcast-line"></i> <span>Event Radar</span>
+                    </a>
+                </nav>
+
+                <div class="smk-status pt-3 border-top" style="border-color:var(--smk-border)!important">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="status-dot" id="status-dot-desktop"></div>
+                        <small id="api-status" class="text-secondary" style="font-size:12px">Connecting...</small>
+                    </div>
+                </div>
+            </aside>
+
+            <nav class="navbar d-lg-none sticky-top smk-topbar">
+                <div class="container-fluid px-3">
+                    <a class="navbar-brand d-flex align-items-center gap-2 py-0" href="index.html">
+                        <div class="brand-icon"><i class="ri-pulse-line"></i></div>
+                        <span class="brand-name">SMK<span class="brand-accent">Screener</span></span>
+                    </a>
+                    <button class="btn btn-icon" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileMenu"
+                        aria-label="Open menu">
+                        <i class="ri-menu-line fs-4" style="color:var(--smk-text-2)"></i>
+                    </button>
+                </div>
+            </nav>
+
+            <div class="offcanvas offcanvas-end smk-offcanvas" tabindex="-1" id="mobileMenu">
+                <div class="offcanvas-header">
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="brand-icon"><i class="ri-pulse-line"></i></div>
+                        <h5 class="mb-0 brand-name">SMK<span class="brand-accent">Screener</span></h5>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+                </div>
+                <div class="offcanvas-body d-flex flex-column p-3">
+                    <nav class="nav flex-column gap-1 flex-grow-1">
+                        <a href="signals.html" class="nav-link smk-nav-link" data-bs-dismiss="offcanvas">
+                            <i class="ri-dashboard-3-line"></i> Main Dashboard
+                        </a>
+                        <a href="index.html" class="nav-link smk-nav-link active" data-bs-dismiss="offcanvas">
+                            <i class="ri-broadcast-line"></i> Event Radar
+                        </a>
+                    </nav>
+                    <div class="smk-status pt-3 border-top">
+                        <div class="d-flex align-items-center gap-2">
+                            <div class="status-dot" id="status-dot-mobile"></div>
+                            <small id="api-status-mobile" style="font-size:12px;color:var(--smk-text-3)">Connecting...</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="smk-bottom-nav event-bottom-nav d-flex d-lg-none">
+                <a href="signals.html" class="bottom-nav-item">
+                    <i class="ri-dashboard-3-line"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="index.html" class="bottom-nav-item active" aria-current="page">
+                    <i class="ri-broadcast-line"></i>
+                    <span>Events</span>
+                </a>
+            </nav>
+        </div>
+
         <div id="page-wrapper">
-            <div id="layout-header"></div>
-            <main id="main-content" class="container-fluid px-3 px-lg-4 pb-5">
-                <div id="layout-view-dashboard" data-src="partials/dashboard.html?v=7.6"></div>
+            <div class="page-header d-flex align-items-center justify-content-between px-3 px-lg-4">
+                <div class="flex-grow-1 min-w-0">
+                    <h1 class="page-title">Event Radar</h1>
+                    <p class="page-subtitle" id="last-updated">Fetching latest data...</p>
+                </div>
+                <button id="refresh-btn" class="btn-refresh" type="button">
+                    <i class="ri-refresh-line"></i>
+                    <span class="d-none d-sm-inline">Refresh</span>
+                </button>
+            </div>
+
+            <main id="main-content" class="event-main container-fluid px-3 px-lg-4 pb-5">
+
+
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <div class="event-search flex-grow-1" style="max-width: 300px;">
+                        <i class="ri-search-line"></i>
+                        <input id="search-input" type="search" placeholder="Search symbol, headline...">
+                    </div>
+                    
+                    <div class="d-flex align-items-center gap-2">
+                        <button class="btn btn-sm d-flex align-items-center gap-1" type="button" data-bs-toggle="collapse" data-bs-target="#filterSection" style="background: var(--smk-surface); border: 1px solid var(--smk-border); color: var(--smk-text-2); height: 38px; padding: 0 12px; border-radius: 8px;">
+                            <i class="ri-filter-3-line"></i> <span class="d-none d-sm-inline">Filters</span>
+                        </button>
+                        <div class="event-tabs" role="tablist" aria-label="Event radar view">
+                            <button id="tab-radar" class="event-tab active" type="button" data-view="radar">
+                                <i class="ri-list-check"></i> Radar
+                            </button>
+                            <button id="tab-signals" class="event-tab" type="button" data-view="signals">
+                                <i class="ri-pulse-line"></i> Signals
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="collapse" id="filterSection">
+                    <div class="d-flex flex-wrap gap-2 mb-3 p-2 rounded" style="background: var(--smk-surface); border: 1px solid var(--smk-border);">
+                        <select id="status-filter" class="event-select flex-grow-1" style="min-width: 140px; height: 32px;" aria-label="Status filter">
+                            <option value="all">All status</option>
+                            <option value="confirmed">Confirmed</option>
+                            <option value="awaiting_confirmation">Awaiting</option>
+                            <option value="watch">Watch</option>
+                            <option value="risk_alert">Risk alert</option>
+                            <option value="event_failure">Event failure</option>
+                            <option value="context">Context</option>
+                        </select>
+
+                        <select id="direction-filter" class="event-select flex-grow-1" style="min-width: 140px; height: 32px;" aria-label="Direction filter">
+                            <option value="all">All direction</option>
+                            <option value="bullish">Bullish</option>
+                            <option value="bearish">Bearish</option>
+                            <option value="neutral">Neutral</option>
+                        </select>
+
+                        <select id="source-filter" class="event-select flex-grow-1" style="min-width: 140px; height: 32px;" aria-label="Source filter">
+                            <option value="all">All sources</option>
+                        </select>
+                    </div>
+                </div>
+
+                <section id="signals-section" class="event-section is-hidden" aria-labelledby="signals-title">
+                    <div class="event-section-head">
+                        <div>
+                            <h2 id="signals-title">Event Signal Candidates</h2>
+                            <p id="signals-count">0 matching candidates</p>
+                        </div>
+                        <span class="event-chip">
+                            <i class="ri-sparkling-line"></i>
+                            AI interpreted
+                        </span>
+                    </div>
+                    <div id="signals-list" class="event-signal-grid">
+                        <div class="event-loading">Loading signal candidates...</div>
+                    </div>
+                </section>
+
+                <section id="radar-section" class="event-section" aria-labelledby="radar-title">
+                    <div class="event-section-head">
+                        <div>
+                            <h2 id="radar-title">Event Radar Stream</h2>
+                            <p id="radar-count">0 matching events</p>
+                        </div>
+
+                    </div>
+                    <div id="radar-feed" class="dhan-feed-container">
+                        <div class="event-loading">Loading event stream...</div>
+                    </div>
+                </section>
             </main>
         </div>
     </div>
 
-    <!-- Bootstrap 5 JS -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <!-- App Logic -->
-    <script src="js/app.js?v=9.7"></script>
+    <script src="js/events.js?v=1.0"></script>
 </body>
 
 </html>

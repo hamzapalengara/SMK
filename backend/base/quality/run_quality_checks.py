@@ -45,6 +45,8 @@ OFFICIAL_EVENT_START_TIME = time(8, 0)
 OFFICIAL_EVENT_END_TIME = time(20, 0)
 MIN_OFFICIAL_ANNOUNCEMENTS_24H = 1
 MIN_EVENT_INTELLIGENCE_24H = 1
+MIN_EVENT_SIGNAL_FEATURES_24H = 1
+EVENT_STRATEGY_RUN_MAX_AGE_HOURS = 24
 
 
 INSERT_SQL = """
@@ -562,6 +564,100 @@ def check_event_intelligence_coverage(now: datetime) -> QualityResult:
     )
 
 
+def check_event_signal_features_coverage(now: datetime) -> QualityResult:
+    feature_row = fetch_one(
+        """
+        SELECT COUNT(*) AS row_count,
+               COUNT(DISTINCT symbol) AS symbol_count,
+               MAX(feature_dt) AS latest_feature_dt,
+               SUM(CASE WHEN confirmation_status = 'confirmed' THEN 1 ELSE 0 END) AS confirmed_count,
+               SUM(CASE WHEN confirmation_status = 'watch' THEN 1 ELSE 0 END) AS watch_count,
+               SUM(CASE WHEN confirmation_status = 'risk_alert' THEN 1 ELSE 0 END) AS risk_alert_count
+        FROM event_signal_features
+        WHERE feature_dt >= DATE_SUB(NOW(), INTERVAL 24 HOUR)
+        """
+    )
+    intelligence_row = fetch_one(
+        """
+        SELECT COUNT(*) AS row_count
+        FROM event_intelligence
+        WHERE processed_at >= UTC_TIMESTAMP() - INTERVAL 24 HOUR
+        """
+    )
+    row_count = int(feature_row.get("row_count") or 0)
+    symbol_count = int(feature_row.get("symbol_count") or 0)
+    intelligence_count = int(intelligence_row.get("row_count") or 0)
+    active_window = official_event_window_active(now)
+    ok = row_count >= MIN_EVENT_SIGNAL_FEATURES_24H or intelligence_count == 0 or not active_window
+    return QualityResult(
+        table_name="event_signal_features",
+        check_name="event_signal_features_coverage_24h",
+        status="pass" if ok else "warn",
+        severity="info" if ok else "warning",
+        rows_checked=row_count,
+        failed_count=0 if ok else 1,
+        summary=(
+            f"Event signal feature rows in last 24h: {row_count} across {symbol_count} symbols "
+            f"from {intelligence_count} intelligence rows."
+        ),
+        details={
+            "min_event_signal_features_24h": MIN_EVENT_SIGNAL_FEATURES_24H,
+            "latest_feature_dt": feature_row.get("latest_feature_dt"),
+            "confirmed_count": int(feature_row.get("confirmed_count") or 0),
+            "watch_count": int(feature_row.get("watch_count") or 0),
+            "risk_alert_count": int(feature_row.get("risk_alert_count") or 0),
+            "active_window": active_window,
+        },
+    )
+
+
+def check_event_strategy_candidates_recent(now: datetime) -> QualityResult:
+    since = datetime.utcnow() - timedelta(hours=EVENT_STRATEGY_RUN_MAX_AGE_HOURS)
+    run_row = fetch_one(
+        """
+        SELECT COUNT(*) AS success_count,
+               MAX(started_at) AS latest_started_at
+        FROM data_load_runs
+        WHERE pipeline_name IN (
+            'event_strategy_candidates',
+            'scheduler_event_strategy_candidates_refresh'
+        )
+          AND status = 'success'
+          AND started_at >= %(since)s
+        """,
+        {"since": since},
+    )
+    candidate_row = fetch_one(
+        """
+        SELECT COUNT(*) AS candidate_count,
+               MAX(signal_dt) AS latest_signal_dt
+        FROM signal_candidates
+        WHERE strategy_group = 'events'
+          AND signal_dt >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+        """
+    )
+    success_count = int(run_row.get("success_count") or 0)
+    candidate_count = int(candidate_row.get("candidate_count") or 0)
+    ok = success_count > 0
+    return QualityResult(
+        table_name="signal_candidates",
+        check_name="event_strategy_candidates_recent",
+        status="pass" if ok else "warn",
+        severity="info" if ok else "warning",
+        rows_checked=candidate_count,
+        failed_count=0 if ok else 1,
+        summary=(
+            f"Event strategy candidate runs in last {EVENT_STRATEGY_RUN_MAX_AGE_HOURS}h: "
+            f"{success_count}; current 7d candidates: {candidate_count}."
+        ),
+        details={
+            "since": since,
+            "latest_started_at": run_row.get("latest_started_at"),
+            "latest_signal_dt": candidate_row.get("latest_signal_dt"),
+        },
+    )
+
+
 def check_stock_news_coverage(now: datetime) -> QualityResult:
     active_row = fetch_one(
         """
@@ -661,6 +757,8 @@ def selected_checks(scope: str) -> Iterable:
             check_official_announcements_refresh_recent,
             check_official_announcements_coverage,
             check_event_intelligence_coverage,
+            check_event_signal_features_coverage,
+            check_event_strategy_candidates_recent,
             check_market_news_coverage,
             check_stock_news_coverage,
         ]
@@ -675,6 +773,8 @@ def selected_checks(scope: str) -> Iterable:
         check_official_announcements_refresh_recent,
         check_official_announcements_coverage,
         check_event_intelligence_coverage,
+        check_event_signal_features_coverage,
+        check_event_strategy_candidates_recent,
         check_market_news_coverage,
         check_stock_news_coverage,
     ]

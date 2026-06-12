@@ -4,35 +4,36 @@
 
 /* ── Design Tokens ── */
 :root {
-    --smk-bg: #f1f5f9;
-    --smk-surface: #ffffff;
-    --smk-surface-2: #f8fafc;
-    --smk-border: #e2e8f0;
-    --smk-shadow-sm: 0 1px 3px rgba(0,0,0,0.06), 0 1px 8px rgba(0,0,0,0.04);
-    --smk-shadow: 0 2px 8px rgba(0,0,0,0.06), 0 4px 20px rgba(0,0,0,0.04);
-    --smk-shadow-md: 0 4px 16px rgba(0,0,0,0.08), 0 8px 32px rgba(0,0,0,0.05);
+    /* ── Dark Native-Like Trading Theme ── */
+    --smk-bg: #0a0e17;
+    --smk-surface: #121826;
+    --smk-surface-2: #1a2235;
+    --smk-border: #2a3447;
+    --smk-shadow-sm: 0 1px 3px rgba(0,0,0,0.5), 0 1px 8px rgba(0,0,0,0.3);
+    --smk-shadow: 0 2px 8px rgba(0,0,0,0.5), 0 4px 20px rgba(0,0,0,0.3);
+    --smk-shadow-md: 0 4px 16px rgba(0,0,0,0.6), 0 8px 32px rgba(0,0,0,0.4);
 
-    --smk-text: #0f172a;
-    --smk-text-2: #475569;
-    --smk-text-3: #94a3b8;
+    --smk-text: #f8fafc;
+    --smk-text-2: #94a3b8;
+    --smk-text-3: #64748b;
 
-    --smk-accent: #2563eb;
-    --smk-accent-light: #eff6ff;
-    --smk-accent-glow: rgba(37, 99, 235, 0.12);
+    --smk-accent: #3b82f6;
+    --smk-accent-light: rgba(59, 130, 246, 0.15);
+    --smk-accent-glow: rgba(59, 130, 246, 0.2);
 
-    --smk-green: #16a34a;
-    --smk-green-bg: #f0fdf4;
-    --smk-green-bd: #bbf7d0;
+    --smk-green: #22c55e;
+    --smk-green-bg: rgba(34, 197, 94, 0.12);
+    --smk-green-bd: rgba(34, 197, 94, 0.25);
 
-    --smk-orange: #d97706;
-    --smk-orange-bg: #fffbeb;
-    --smk-orange-bd: #fde68a;
+    --smk-orange: #f59e0b;
+    --smk-orange-bg: rgba(245, 158, 11, 0.12);
+    --smk-orange-bd: rgba(245, 158, 11, 0.25);
 
-    --smk-red: #dc2626;
-    --smk-red-bg: #fef2f2;
+    --smk-red: #ef4444;
+    --smk-red-bg: rgba(239, 68, 68, 0.12);
 
-    --smk-purple: #7c3aed;
-    --smk-purple-bg: #f5f3ff;
+    --smk-purple: #8b5cf6;
+    --smk-purple-bg: rgba(139, 92, 246, 0.12);
 
     --smk-sidebar-w: 248px;
     --smk-bottom-nav-h: 60px;
@@ -95,8 +96,8 @@ a { text-decoration: none; }
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    /* Subtle depth gradient */
-    background: linear-gradient(180deg, #ffffff 0%, #fafbfc 100%);
+    /* Subtle depth gradient for dark theme */
+    background: linear-gradient(180deg, var(--smk-surface) 0%, var(--smk-bg) 100%);
 }
 
 /* ── Brand ── */
@@ -511,11 +512,11 @@ a { text-decoration: none; }
 
 /* Subtle zebra striping */
 .smk-table tbody tr:nth-child(even) {
-    background: #fafbfc;
+    background: rgba(255, 255, 255, 0.02);
 }
 
 .smk-table tbody tr:hover {
-    background: var(--smk-accent-light) !important;
+    background: var(--smk-surface-2) !important;
 }
 
 .smk-table tbody td {
@@ -564,20 +565,20 @@ a { text-decoration: none; }
 }
 
 /* Signal class badges */
-.badge-fresh-buy   { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
-.badge-active-buy  { background: #f0fdf4; color: var(--smk-green); border: 1px solid var(--smk-green-bd); }
-.badge-stale-buy   { background: #f1f5f9; color: #64748b; border: 1px solid #cbd5e1; }
-.badge-fresh-dist  { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
-.badge-active-dist { background: var(--smk-red-bg); color: var(--smk-red); border: 1px solid #fecaca; }
-.badge-stale-dist  { background: #f1f5f9; color: #94a3b8; border: 1px solid #cbd5e1; }
-.badge-watch       { background: #fef9c3; color: var(--smk-orange); border: 1px solid #fde68a; }
-.badge-fading      { background: #faf5ff; color: #7c3aed; border: 1px solid #ddd6fe; }
+.badge-fresh-buy   { background: var(--smk-green-bg); color: var(--smk-green); border: 1px solid var(--smk-green-bd); }
+.badge-active-buy  { background: var(--smk-green-bg); color: var(--smk-green); border: 1px solid var(--smk-green-bd); }
+.badge-stale-buy   { background: rgba(148, 163, 184, 0.1); color: var(--smk-text-3); border: 1px solid var(--smk-border); }
+.badge-fresh-dist  { background: var(--smk-red-bg); color: var(--smk-red); border: 1px solid rgba(239, 68, 68, 0.3); }
+.badge-active-dist { background: var(--smk-red-bg); color: var(--smk-red); border: 1px solid rgba(239, 68, 68, 0.3); }
+.badge-stale-dist  { background: rgba(148, 163, 184, 0.1); color: var(--smk-text-3); border: 1px solid var(--smk-border); }
+.badge-watch       { background: var(--smk-orange-bg); color: var(--smk-orange); border: 1px solid var(--smk-orange-bd); }
+.badge-fading      { background: var(--smk-purple-bg); color: var(--smk-purple); border: 1px solid rgba(139, 92, 246, 0.3); }
 
 /* Legacy badges */
-.badge-active  { background: #dcfce7; color: var(--smk-green); border: 1px solid var(--smk-green-bd); }
-.badge-near    { background: #fef9c3; color: var(--smk-orange); border: 1px solid #fde68a; }
-.badge-vol     { background: #eff6ff; color: var(--smk-accent); border: 1px solid #bfdbfe; }
-.badge-neutral { background: #f1f5f9; color: var(--smk-text-3); border: 1px solid var(--smk-border); }
+.badge-active  { background: var(--smk-green-bg); color: var(--smk-green); border: 1px solid var(--smk-green-bd); }
+.badge-near    { background: var(--smk-orange-bg); color: var(--smk-orange); border: 1px solid var(--smk-orange-bd); }
+.badge-vol     { background: var(--smk-accent-light); color: var(--smk-accent); border: 1px solid rgba(59, 130, 246, 0.3); }
+.badge-neutral { background: rgba(148, 163, 184, 0.1); color: var(--smk-text-3); border: 1px solid var(--smk-border); }
 
 .badge-fresh-buy, .badge-active-buy, .badge-stale-buy,
 .badge-fresh-dist, .badge-active-dist, .badge-stale-dist,

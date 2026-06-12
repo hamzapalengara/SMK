@@ -36,7 +36,7 @@ logging.basicConfig(
 log = logging.getLogger(__name__)
 
 # ── Config ────────────────────────────────────────────────────────────────────
-GEMINI_MODEL     = "gemini-2.5-flash-lite"
+GEMINI_MODEL     = "gemini-2.5-flash"
 MAX_NEWS_AGE_H   = 24        # ignore news older than 24 hours
 MAX_STOCKS       = 50        # max signal-active stocks to fetch news for
 KEEP_DAYS        = 3         # retain news for 3 days

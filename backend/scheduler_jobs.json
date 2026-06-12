@@ -22,6 +22,14 @@
       "timeout_minutes": 25
     },
     {
+      "id": "news_pipeline",
+      "enabled": true,
+      "description": "Fetch corporate announcements and process AI features every 2 minutes.",
+      "cron": "*/2 * * * *",
+      "command": ["{bash}", "{root}/run_news_pipeline.sh"],
+      "timeout_minutes": 5
+    },
+    {
       "id": "daily_base_refresh",
       "enabled": true,
       "description": "Run daily bhavcopy refresh and market index OHLCV refresh.",
@@ -34,7 +42,7 @@
       "enabled": true,
       "description": "Refresh inferred trading calendar and loaded/pending/missing statuses.",
       "cron": "5 9,19 * * *",
-      "command": ["{python}", "{script_root}/trading_calendar_updater.py"],
+      "command": ["{python}", "{script_root}/base/reference/trading_calendar_updater.py"],
       "timeout_minutes": 10
     },
     {
@@ -69,44 +77,56 @@
       "id": "corporate_announcements_refresh",
       "enabled": true,
       "description": "Refresh official NSE/BSE corporate announcements.",
-      "cron": "*/5 * * * *",
-      "window": {
-        "start": "08:00",
-        "end": "20:00"
-      },
-      "command": ["{python}", "{script_root}/corporate_announcements_fetcher.py"],
+      "cron": "*/2 * * * *",
+      "command": ["{python}", "{script_root}/base/events/corporate_announcements_fetcher.py"],
       "timeout_minutes": 10
+    },
+    {
+      "id": "event_text_extraction",
+      "enabled": true,
+      "description": "Download and extract text from official corporate announcement PDFs.",
+      "cron": "*/2 * * * *",
+      "command": ["{python}", "{script_root}/base/events/event_text_extractor.py", "--limit", "50"],
+      "timeout_minutes": 15
     },
     {
       "id": "stock_specific_news_refresh",
       "enabled": true,
       "description": "Refresh stock-specific media news into the raw event layer.",
       "cron": "*/15 * * * *",
-      "window": {
-        "start": "08:00",
-        "end": "20:00"
-      },
-      "command": ["{python}", "{script_root}/stock_news_fetcher.py", "--max-symbols", "50", "--max-entries-per-symbol", "3"],
+      "command": ["{python}", "{script_root}/base/events/stock_news_fetcher.py", "--max-symbols", "500", "--max-entries-per-symbol", "3"],
       "timeout_minutes": 25
     },
     {
       "id": "event_ai_enrichment",
       "enabled": true,
       "description": "Classify fresh official and media events with sentiment/materiality.",
-      "cron": "*/15 * * * *",
-      "window": {
-        "start": "08:05",
-        "end": "20:10"
-      },
-      "command": ["{python}", "{script_root}/event_ai_enricher.py", "--mode", "rules", "--limit", "50"],
+      "cron": "*/2 * * * *",
+      "command": ["{python}", "{script_root}/base/events/event_ai_enricher.py", "--mode", "auto", "--limit", "100"],
       "timeout_minutes": 25
+    },
+    {
+      "id": "event_signal_features_refresh",
+      "enabled": true,
+      "description": "Build event confirmation features from event intelligence plus price/volume/delivery context.",
+      "cron": "*/2 * * * *",
+      "command": ["{python}", "{script_root}/derived/events/event_signal_features.py", "--limit", "200"],
+      "timeout_minutes": 20
+    },
+    {
+      "id": "event_strategy_candidates_refresh",
+      "enabled": true,
+      "description": "Generate normalized event signal candidates from confirmed event features.",
+      "cron": "*/2 * * * *",
+      "command": ["{python}", "{script_root}/derived/events/event_strategy_candidates.py", "--limit", "300", "--universe", "n500"],
+      "timeout_minutes": 10
     },
     {
       "id": "news_refresh",
       "enabled": true,
       "description": "Refresh stock and market news feed.",
       "cron": "0,30 * * * *",
-      "command": ["{python}", "{script_root}/nse_news_fetcher.py"],
+      "command": ["{python}", "{script_root}/derived/news/nse_news_fetcher.py"],
       "timeout_minutes": 25
     },
     {
@@ -122,7 +142,7 @@
       "enabled": true,
       "description": "Refresh NSE index constituent map monthly.",
       "cron": "0 6 1 * *",
-      "command": ["{python}", "{script_root}/nse_index_fetcher.py"],
+      "command": ["{python}", "{script_root}/base/reference/nse_index_fetcher.py"],
       "timeout_minutes": 30
     },
     {

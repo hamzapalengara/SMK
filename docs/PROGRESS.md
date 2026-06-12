@@ -1,5 +1,40 @@
 # NSE Pipeline — Progress & Change Log
 
+## Session: 2026-06-04 (Event Feature Layer)
+
+---
+
+## 1. Derived Event Signal Layer
+- Added `event_signal_features` as the first reusable derived event-confirmation table.
+- Built `backend/derived/events/event_signal_features.py` and top-level wrapper `backend/event_signal_features.py`.
+- The builder combines event intelligence with source trust, freshness, intraday price/volume reaction, relative strength where available, and delivery confirmation where timing is valid.
+- Added score caps so unconfirmed after-market events remain `awaiting_confirmation` rather than looking fully confirmed.
+
+## 2. Event Intelligence Quality
+- Tightened rules-mode event classification to reduce false positives from routine filings.
+- Added lower-materiality handling for routine compliance, investor call transcripts, machine-readable duplicate result filings, shareholding disclosures, and generic clarification notices.
+- Bumped rules enrichment to `event_enrichment_v3` and regenerated recent server-side intelligence.
+
+## 3. Operations
+- Added scheduler job `event_signal_features_refresh` every 15 minutes from 09:30-20:30 IST.
+- Added scheduler job `event_strategy_candidates_refresh` every 15 minutes from 09:30-20:45 IST.
+- Added news-scope quality check `event_signal_features_coverage_24h`.
+- Added news-scope quality check `event_strategy_candidates_recent`.
+- Added read-only API endpoint `?type=event_radar`.
+- Added read-only API endpoint `?type=event_signals`.
+- Updated deployment script to include derived event files and SQL migration scripts.
+
+## 4. Live Validation
+- Applied migration `004_create_event_signal_features.sql` on Hostinger.
+- Rebuilt 500 event feature rows on Hostinger.
+- Quality check passed: 500 `event_signal_features` rows across 255 symbols in the last 24 hours.
+- `?type=event_radar&limit=12` returns live JSON from the new derived layer.
+- Generated normalized event strategy candidates into `signal_candidates`.
+- Current N500 event candidate output is intentionally selective: 1 candidate after filtering routine filings and weak neutral events.
+- `?type=event_signals&limit=20` returns live JSON from `signal_candidates` for event strategies.
+
+---
+
 ## Session: 2026-03-15 (Web App & Structure)
 
 ---
@@ -175,3 +210,18 @@ venv/bin/python nse_signals.py --backfill
 venv/bin/python nse_fetcher.py
 venv/bin/python nse_signals.py
 ```
+
+---
+
+## 2026-06-04 Frontend Note
+
+- Added a standalone event intelligence page at `webapp/events.html`.
+- Added page-specific assets at `webapp/css/events.css` and `webapp/js/events.js`.
+- The page does not load the existing dashboard SPA controller and does not modify the existing `index.html` flow.
+- It reads live data from:
+  - `?type=event_signals&limit=100` for strategy candidates.
+  - `?type=event_radar&limit=150` for the broader event radar stream.
+- Local validation:
+  - `node --check webapp/js/events.js` passed.
+  - `http://127.0.0.1:8092/events.html` served with HTTP 200.
+  - Hosted event APIs returned HTTP 200 with live sample rows.

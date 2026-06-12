@@ -21,6 +21,7 @@ SCRIPT_PATHS = [
     BACKEND_ROOT / "derived" / "swing",
     BACKEND_ROOT / "derived" / "intraday",
     BACKEND_ROOT / "derived" / "news",
+    BACKEND_ROOT / "derived" / "events",
     BACKEND_ROOT / "diagnostics",
 ]
 
